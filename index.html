@@ -1,0 +1,427 @@
+<!-- d:\Documents\Gemini JB\kupi-prodaj\public\index.html -->
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Купи-Продај — Огласник</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#/" class="brand" id="brandLink" aria-label="Купи-Продај почетна">
+        <span class="brand-mark" aria-hidden="true">КП</span>
+        <span class="brand-text">
+          <strong>Купи-Продај</strong>
+          <small>Македонски огласник</small>
+        </span>
+      </a>
+
+      <form class="nav-search" id="navSearchForm" role="search">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input
+          type="search"
+          id="navSearchInput"
+          placeholder="Пребарувај по наслов, модел или град..."
+          aria-label="Пребарај огласи"
+        />
+        <button type="submit" class="btn btn-dark btn-sm">Барај</button>
+      </form>
+
+      <nav class="nav-actions" aria-label="Главна навигација">
+        <button type="button" class="nav-link" data-nav="browse" id="navBrowse">Огласи</button>
+        <button type="button" class="nav-link hidden" data-nav="saved" id="navSaved">Зачувани</button>
+        <button type="button" class="nav-link" data-nav="messages" id="navMessages">
+          Пораки
+          <span class="badge hidden" id="unreadBadge">0</span>
+        </button>
+        <button type="button" class="nav-link hidden" data-nav="my-listings" id="navMyListings">Мои огласи</button>
+        <button type="button" class="btn btn-primary btn-sm" data-nav="publish" id="navPublish">+ Објави оглас</button>
+        <div class="auth-slot" id="authSlot">
+          <button type="button" class="btn btn-outline btn-sm" id="openAuthBtn">Најава</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <div class="subbar">
+    <div class="container subbar-inner">
+      <span class="subbar-note">
+        Директна продажба без онлајн плаќање — плаќањето и преземањето се договараат во живо со продавачот.
+      </span>
+    </div>
+  </div>
+
+  <main class="main-content">
+    <!-- VIEW: BROWSE -->
+    <section id="viewBrowse" class="view active">
+      <div class="container browse-section">
+        <div class="browse-header">
+          <div class="category-bar" id="categoryBar" role="tablist" aria-label="Категории"></div>
+        </div>
+
+        <div class="filters-bar">
+          <div class="filter-group">
+            <label for="filterCity">Град</label>
+            <select id="filterCity">
+              <option value="Сите градови">Сите градови</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filterCurrency">Валута</label>
+            <select id="filterCurrency">
+              <option value="">Сите</option>
+              <option value="EUR">ЕУР (€)</option>
+              <option value="MKD">МКД (ден.)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filterMinPrice">Цена од</label>
+            <input type="number" id="filterMinPrice" min="0" placeholder="0" />
+          </div>
+          <div class="filter-group">
+            <label for="filterMaxPrice">Цена до</label>
+            <input type="number" id="filterMaxPrice" min="0" placeholder="Макс." />
+          </div>
+          <div class="filter-group">
+            <label for="filterSort">Подреди</label>
+            <select id="filterSort">
+              <option value="newest">Најнови прво</option>
+              <option value="popular">Најгледани</option>
+              <option value="price_asc">Цена: пониска кон повисока</option>
+              <option value="price_desc">Цена: повисока кон пониска</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="resetFiltersBtn">Исчисти</button>
+          </div>
+        </div>
+
+        <div id="activeFilterBanner" class="active-filter-banner hidden"></div>
+
+        <div class="results-toolbar">
+          <span id="resultsCount" class="results-count">Се вчитуваат огласите...</span>
+          <div class="view-toggle" role="group" aria-label="Приказ">
+            <button type="button" class="view-toggle-btn active" id="viewModeGrid" title="Приказ во мрежа" aria-label="Приказ во мрежа">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </button>
+            <button type="button" class="view-toggle-btn" id="viewModeList" title="Приказ во листа" aria-label="Приказ во листа">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="listings-grid" id="listingsGrid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: DETAIL -->
+    <section id="viewDetail" class="view hidden">
+      <div class="container detail-container" id="detailContainer"></div>
+    </section>
+
+    <!-- VIEW: PUBLISH / EDIT -->
+    <section id="viewPublish" class="view hidden">
+      <div class="container form-page">
+        <div class="page-head">
+          <button type="button" class="btn btn-ghost btn-sm" id="publishBackBtn">← Назад кон огласите</button>
+          <h1 id="publishHeading">Објави нов оглас</h1>
+          <p>Внесете точни податоци, фотографија и контакт информации. Плаќањето не се врши преку веб-страницата.</p>
+        </div>
+
+        <form id="listingForm" class="card form-card" novalidate>
+          <input type="hidden" id="editListingId" value="" />
+
+          <div class="form-section">
+            <h2>Основни информации</h2>
+            <div class="form-grid">
+              <div class="field field-full">
+                <label for="itemTitle">Наслов на огласот *</label>
+                <input type="text" id="itemTitle" required maxlength="120" placeholder="пр. Volkswagen Golf 7 2.0 TDI или iPhone 15 Pro" />
+              </div>
+
+              <div class="field">
+                <label for="itemCategory">Категорија *</label>
+                <select id="itemCategory" required></select>
+              </div>
+
+              <div class="field">
+                <label for="itemCondition">Состојба *</label>
+                <select id="itemCondition" required>
+                  <option value="Користено">Користено</option>
+                  <option value="Како ново">Како ново</option>
+                  <option value="Ново">Ново</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="itemPrice">Цена *</label>
+                <input type="number" id="itemPrice" required min="0" step="1" placeholder="пр. 12500" />
+              </div>
+
+              <div class="field">
+                <label for="itemCurrency">Валута *</label>
+                <select id="itemCurrency" required>
+                  <option value="EUR">ЕУР (€)</option>
+                  <option value="MKD">МКД (денари)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="itemCity">Град *</label>
+                <select id="itemCity" required></select>
+              </div>
+
+              <div class="field field-checkbox">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="itemNegotiable" />
+                  <span>Цената е по договор</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section hidden" id="carSpecsSection">
+            <h2>Податоци за возилото</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="carYear">Година на производство</label>
+                <input type="number" id="carYear" min="1950" max="2027" placeholder="пр. 2018" />
+              </div>
+              <div class="field">
+                <label for="carMileage">Километража (км)</label>
+                <input type="number" id="carMileage" min="0" placeholder="пр. 145000" />
+              </div>
+              <div class="field">
+                <label for="carFuel">Гориво</label>
+                <select id="carFuel">
+                  <option value="">Изберете...</option>
+                  <option value="Дизел">Дизел</option>
+                  <option value="Бензин">Бензин</option>
+                  <option value="Хибрид">Хибрид</option>
+                  <option value="Електричен">Електричен</option>
+                  <option value="Плин / Бензин">Плин / Бензин</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="carTransmission">Менувач</label>
+                <select id="carTransmission">
+                  <option value="">Изберете...</option>
+                  <option value="Мануелен">Мануелен</option>
+                  <option value="Автоматик">Автоматик</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h2>Фотографии (до 4 слики)</h2>
+            <div class="upload-box" id="uploadBox">
+              <input type="file" id="imageFileInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" />
+              <div class="upload-placeholder">
+                <p><strong>Повлечете слики тука</strong> или изберете од уред (JPG, PNG, WEBP, до 5 MB по слика)</p>
+                <button type="button" class="btn btn-outline btn-sm" id="selectImageBtn">Додај фотографии</button>
+              </div>
+              <div id="uploadGallery" class="upload-gallery hidden"></div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h2>Опис на огласот</h2>
+            <div class="field">
+              <label for="itemDescription">Детален опис *</label>
+              <textarea id="itemDescription" rows="5" required maxlength="4000" placeholder="Опишете ја состојбата, опремата, причината за продажба и начинот на преземање..."></textarea>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h2>Контакт информации</h2>
+            <p class="section-hint">Телефонскиот број и белешката ќе бидат видливи во огласот за директен контакт.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="contactPhone">Телефонски број *</label>
+                <input type="tel" id="contactPhone" required maxlength="40" placeholder="пр. 070 123 456" />
+              </div>
+              <div class="field">
+                <label for="contactEmail">Е-пошта (опционално)</label>
+                <input type="email" id="contactEmail" maxlength="120" placeholder="пр. vase.ime@email.com" />
+              </div>
+              <div class="field field-full">
+                <label for="contactNote">Дополнителна белешка за контакт (Viber, работно време...)</label>
+                <input type="text" id="contactNote" maxlength="300" placeholder="пр. Достапен на Viber секој ден после 17:00 часот" />
+              </div>
+            </div>
+          </div>
+
+          <div class="quiet-notice">
+            Купи-Продај не поддржува онлајн плаќања и не наплаќа провизија. Секое плаќање се врши директно при средба.
+          </div>
+
+          <div class="form-footer">
+            <button type="button" class="btn btn-outline" id="cancelPublishBtn">Откажи</button>
+            <button type="submit" class="btn btn-dark" id="submitListingBtn">Објави оглас</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW: INTERNAL MESSAGES -->
+    <section id="viewMessages" class="view hidden">
+      <div class="container messages-page">
+        <div class="page-head">
+          <h1>Пораки</h1>
+          <p>Внатрешно допишување со продавачите и купувачите.</p>
+        </div>
+
+        <div class="messages-layout card">
+          <aside class="conv-list-pane">
+            <div class="conv-list-header">Разговори</div>
+            <div class="conv-list" id="convList"></div>
+          </aside>
+
+          <div class="chat-pane" id="chatPane">
+            <div class="chat-empty" id="chatEmptyState">
+              <h3>Изберете разговор</h3>
+              <p>Кликнете на некој разговор од левата страна или испратете порака директно од оглас.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: MY LISTINGS -->
+    <section id="viewMyListings" class="view hidden">
+      <div class="container my-listings-page">
+        <div class="page-head row-between">
+          <div>
+            <h1>Мои огласи</h1>
+            <p>Управувајте со вашите активни и продадени објави.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="myListingsNewBtn">+ Нов оглас</button>
+        </div>
+        <div id="myListingsContainer" class="my-listings-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><strong>Купи-Продај</strong> — Директен огласник во Македонија</div>
+      <div class="footer-note">Без онлајн плаќања • Договор и преземање во живо</div>
+    </div>
+  </footer>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="authModalTitle">Најава</h2>
+        <button type="button" class="icon-btn" id="closeAuthModalBtn" aria-label="Затвори">✕</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth-tab="login">Најава</button>
+        <button type="button" class="auth-tab" data-auth-tab="register">Регистрација</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <div class="field">
+          <label for="loginEmail">Е-пошта</label>
+          <input type="email" id="loginEmail" required placeholder="ime@primer.mk" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Лозинка</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-dark btn-block">Најави се</button>
+      </form>
+
+      <form id="registerForm" class="auth-form hidden">
+        <div class="field">
+          <label for="regName">Име и презиме *</label>
+          <input type="text" id="regName" required minlength="2" placeholder="пр. Александар Трајковски" />
+        </div>
+        <div class="field">
+          <label for="regEmail">Е-пошта *</label>
+          <input type="email" id="regEmail" required placeholder="aleksandar@primer.mk" />
+        </div>
+        <div class="field">
+          <label for="regPassword">Лозинка (минимум 6 карактери) *</label>
+          <input type="password" id="regPassword" required minlength="6" placeholder="••••••••" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="regPhone">Телефон</label>
+            <input type="tel" id="regPhone" placeholder="070 000 000" />
+          </div>
+          <div class="field">
+            <label for="regCity">Град</label>
+            <select id="regCity"></select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-dark btn-block">Креирај профил</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- REPORT MODAL -->
+  <div class="modal-backdrop hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="reportTitle">Пријави оглас</h2>
+        <button type="button" class="icon-btn" id="closeReportBtn" aria-label="Затвори">✕</button>
+      </div>
+      <form id="reportForm" class="auth-form">
+        <input type="hidden" id="reportListingId" value="" />
+        <div class="field">
+          <label for="reportReason">Причина *</label>
+          <select id="reportReason" required>
+            <option value="Веќе е продадено">Огласот веќе е продаден</option>
+            <option value="Погрешна цена или опис">Неточна цена или погрешен опис</option>
+            <option value="Сомнителен оглас / спам">Сомнителен оглас или спам</option>
+            <option value="Погрешна категорија">Погрешна категорија</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reportDetails">Детали (опционално)</label>
+          <textarea id="reportDetails" rows="3" maxlength="500" placeholder="Дополнително објаснување..."></textarea>
+        </div>
+        <div class="confirm-actions">
+          <button type="button" class="btn btn-outline" id="cancelReportBtn">Откажи</button>
+          <button type="submit" class="btn btn-dark">Испрати пријава</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Потврда</h2>
+        <button type="button" class="icon-btn" id="closeConfirmBtn" aria-label="Затвори">✕</button>
+      </div>
+      <p id="confirmMessage" class="confirm-text"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-outline" id="confirmCancelBtn">Откажи</button>
+        <button type="button" class="btn btn-danger" id="confirmOkBtn">Потврди</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX MODAL -->
+  <div class="modal-backdrop hidden lightbox-backdrop" id="lightboxModal" role="dialog" aria-modal="true">
+    <button type="button" class="lightbox-close" id="closeLightboxBtn" aria-label="Затвори слика">✕</button>
+    <img id="lightboxImg" src="" alt="Зголемена слика" />
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
