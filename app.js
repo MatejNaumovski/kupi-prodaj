@@ -595,7 +595,7 @@ async function loadListings() {
 
     let query = supabaseClient
       .from('listings')
-      .select('*, seller:profiles(id, name, city, created_at), comments(count)')
+      .select('*, seller:profiles!user_id(id, name, city, created_at), comments(count)')
       .eq('status', 'active');
 
     if (state.filters.category && state.filters.category !== 'Сите') {
@@ -794,7 +794,7 @@ async function loadListingDetail(listingId) {
     const [{ data: row, error: listErr }, { data: comments, error: commErr }] = await Promise.all([
       supabaseClient
         .from('listings')
-        .select('*, seller:profiles(id, name, city, created_at)')
+        .select('*, seller:profiles!user_id(id, name, city, created_at)')
         .eq('id', listingId)
         .maybeSingle(),
       supabaseClient
@@ -1162,7 +1162,7 @@ async function toggleListingStatus(item) {
       .from('listings')
       .update({ status: nextStatus, updated_at: new Date().toISOString() })
       .eq('id', item.id)
-      .select('*, seller:profiles(id, name, city, created_at)')
+      .select('*, seller:profiles!user_id(id, name, city, created_at)')
       .single();
 
     if (error) throw error;
