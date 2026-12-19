@@ -1665,10 +1665,10 @@ async function checkImageSafety(file) {
     if (bloodRatio > 0.42) {
       return { safe: false, reason: 'Сликата е блокирана поради прекумерна крвава/gore содржина.' };
     }
-    if (!modelChecked && skinRatio > 0.34) {
+    if (!modelChecked && skinRatio > 0.28) {
       return { safe: false, reason: 'Сликата е блокирана: детектирана е несоодветна содржина (премногу гола кожа).' };
     }
-    if (skinRatio > 0.58) {
+    if (skinRatio > 0.42) {
       return { safe: false, reason: 'Сликата е блокирана: детектирана е несоодветна NSFW содржина.' };
     }
 
