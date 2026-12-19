@@ -1576,15 +1576,50 @@ function loadExternalScriptOnce(src) {
 async function getNsfwModel() {
   if (!_nsfwModelPromise) {
     _nsfwModelPromise = (async () => {
-      await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
-      await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/nsfwjs@4.1.0/dist/nsfwjs.min.js');
-      if (window.nsfwjs) {
+      try {
+        await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js');
+        await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js');
+      } catch {
+        await loadExternalScriptOnce('https://unpkg.com/@tensorflow/tfjs@3.21.0/dist/tf.min.js');
+        await loadExternalScriptOnce('https://unpkg.com/nsfwjs@2.4.2/dist/nsfwjs.min.js');
+      }
+      if (window.nsfwjs && typeof window.nsfwjs.load === 'function') {
         return await window.nsfwjs.load();
       }
       return null;
     })();
   }
   return _nsfwModelPromise;
+}
+
+function analyzeCanvasPixels(img) {
+  const size = 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, size, size);
+  const data = ctx.getImageData(0, 0, size, size).data;
+  let skinPixels = 0;
+  let bloodPixels = 0;
+  const total = size * size;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    // YCbCr skin-tone detection (Kovac / Chai-Ngan standard thresholds)
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    if (r > 95 && g > 40 && b > 20 && (Math.max(r, g, b) - Math.min(r, g, b) > 15) && Math.abs(r - g) > 15 && r > g && r > b && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173) {
+      skinPixels++;
+    }
+    if (r > 140 && g < 55 && b < 55) {
+      bloodPixels++;
+    }
+  }
+  return {
+    skinRatio: skinPixels / total,
+    bloodRatio: bloodPixels / total
+  };
 }
 
 async function checkImageSafety(file) {
@@ -1600,10 +1635,13 @@ async function checkImageSafety(file) {
       el.src = objUrl;
     });
 
+    // 1. Neural-network NSFW classification (nsfwjs)
+    let modelChecked = false;
     try {
       const model = await getNsfwModel();
       if (model) {
         const predictions = await model.classify(img);
+        modelChecked = true;
         const scores = {};
         for (const p of predictions) {
           scores[p.className] = p.probability;
@@ -1611,30 +1649,29 @@ async function checkImageSafety(file) {
         const porn = scores.Porn || 0;
         const hentai = scores.Hentai || 0;
         const sexy = scores.Sexy || 0;
-        if (porn >= 0.30 || hentai >= 0.30 || sexy >= 0.65 || (porn + sexy) >= 0.62) {
+        if (porn >= 0.25 || hentai >= 0.25 || sexy >= 0.55 || (porn + sexy) >= 0.50) {
           return {
             safe: false,
             reason: 'Сликата е блокирана: детектирана е несоодветна NSFW или порнографска содржина.'
           };
         }
       }
-    } catch {
-      // Fallback pixel heuristic if offline / model unavailable
-      const canvas = document.createElement('canvas');
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, 64, 64);
-      const data = ctx.getImageData(0, 0, 64, 64).data;
-      let bloodPixels = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i], g = data[i + 1], b = data[i + 2];
-        if (r > 140 && g < 55 && b < 55) bloodPixels++;
-      }
-      if (bloodPixels / (64 * 64) > 0.45) {
-        return { safe: false, reason: 'Сликата е блокирана поради прекумерна крвава/gore содржина.' };
-      }
+    } catch (err) {
+      console.warn('NSFW model check fallback:', err);
     }
+
+    // 2. Canvas YCbCr skin-tone & gore/blood pixel analysis (always runs)
+    const { skinRatio, bloodRatio } = analyzeCanvasPixels(img);
+    if (bloodRatio > 0.42) {
+      return { safe: false, reason: 'Сликата е блокирана поради прекумерна крвава/gore содржина.' };
+    }
+    if (!modelChecked && skinRatio > 0.34) {
+      return { safe: false, reason: 'Сликата е блокирана: детектирана е несоодветна содржина (премногу гола кожа).' };
+    }
+    if (skinRatio > 0.58) {
+      return { safe: false, reason: 'Сликата е блокирана: детектирана е несоодветна NSFW содржина.' };
+    }
+
     return { safe: true };
   } finally {
     URL.revokeObjectURL(objUrl);
