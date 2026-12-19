@@ -39,13 +39,12 @@
 
       <nav class="nav-actions" aria-label="Главна навигација">
         <button type="button" class="nav-link" data-nav="browse" id="navBrowse">Огласи</button>
-        <button type="button" class="nav-link" id="openHelpBtn">Помош</button>
-        <button type="button" class="nav-link hidden" data-nav="saved" id="navSaved">Зачувани</button>
+        <button type="button" class="nav-link hidden" data-nav="saved" id="navSaved" style="display:none !important;">Зачувани</button>
         <button type="button" class="nav-link" data-nav="messages" id="navMessages">
           Пораки
           <span class="badge hidden" id="unreadBadge">0</span>
         </button>
-        <button type="button" class="nav-link hidden" data-nav="my-listings" id="navMyListings">Мои огласи</button>
+        <button type="button" class="nav-link hidden" data-nav="my-listings" id="navMyListings" style="display:none !important;">Мои огласи</button>
         <button type="button" class="btn btn-primary btn-sm" data-nav="publish" id="navPublish">+ Објави оглас</button>
         <div class="notif-dropdown hidden" id="notifDropdown">
           <button
@@ -149,6 +148,37 @@
                   </form>
                 </div>
               </div>
+
+              <div class="options-divider"></div>
+
+              <!-- Quick Navigation inside Опции to keep navbar clean -->
+              <button type="button" class="options-row hidden" id="optMyListingsBtn" data-nav="my-listings">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Мои огласи</strong>
+                  <small>Управувај со твоите објави</small>
+                </span>
+              </button>
+              <button type="button" class="options-row hidden" id="optSavedBtn" data-nav="saved">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Зачувани огласи</strong>
+                  <small>Твојата листа на омилени</small>
+                </span>
+              </button>
+              <button type="button" class="options-row" id="openHelpBtn">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Помош</strong>
+                  <small>Како да купам или продадам</small>
+                </span>
+              </button>
 
               <div class="options-divider"></div>
 
@@ -561,8 +591,8 @@
 
       <form id="loginForm" class="auth-form">
         <div class="field">
-          <label for="loginEmail">Е-пошта или телефон</label>
-          <input type="text" id="loginEmail" required placeholder="ime@primer.mk или 07X XXX XXX" />
+          <label for="loginEmail">Е-пошта</label>
+          <input type="email" id="loginEmail" required placeholder="ime@primer.mk" />
         </div>
         <div class="field">
           <label for="loginPassword">Лозинка</label>
@@ -576,17 +606,9 @@
           <label for="regName">Име и презиме *</label>
           <input type="text" id="regName" required minlength="2" placeholder="пр. Александар Трајковски" />
         </div>
-        <div class="auth-tabs" role="group" aria-label="Начин на регистрација">
-          <button type="button" class="auth-tab active" data-reg-method="email" id="regMethodEmailBtn">Е-пошта</button>
-          <button type="button" class="auth-tab" data-reg-method="phone" id="regMethodPhoneBtn">Телефон</button>
-        </div>
-        <div class="field" id="regEmailGroup">
+        <div class="field">
           <label for="regEmail">Е-пошта *</label>
           <input type="email" id="regEmail" required placeholder="aleksandar@primer.mk" />
-        </div>
-        <div class="field hidden" id="regPhoneGroup">
-          <label for="regPhone">Телефонски број *</label>
-          <input type="tel" id="regPhone" placeholder="070 000 000 или +389 70 000 000" />
         </div>
         <div class="field">
           <label for="regPassword">Лозинка (минимум 6 карактери) *</label>
@@ -596,16 +618,18 @@
           <label for="regCity">Град</label>
           <select id="regCity"></select>
         </div>
-        <div class="field hidden" id="regOtpGroup">
-          <label for="regOtpCode">СМС код за верификација *</label>
-          <input type="text" id="regOtpCode" inputmode="numeric" maxlength="8" placeholder="Внесете 6-цифрен код" />
-        </div>
         <label class="consent-check-row" for="regConsent">
           <input type="checkbox" id="regConsent" required />
           <span>Се согласувам со <button type="button" class="inline-link-btn" data-legal="terms">Условите за користење</button> и <button type="button" class="inline-link-btn" data-legal="privacy">Политиката за приватност</button> *</span>
         </label>
         <button type="submit" class="btn btn-dark btn-block">Креирај профил</button>
       </form>
+
+      <div class="auth-oauth-divider"><span>или</span></div>
+      <button type="button" class="btn btn-facebook btn-block" id="facebookAuthBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
+        <span>Продолжи со Facebook</span>
+      </button>
     </div>
   </div>
 

@@ -233,10 +233,14 @@ function renderAuthSlot() {
   const logoutBtn = $('optLogoutBtn');
   const logoutDivider = $('optLogoutDivider');
   const notifDropdown = $('notifDropdown');
+  const optMyListings = $('optMyListingsBtn');
+  const optSaved = $('optSavedBtn');
 
   if (state.user) {
     myListingsBtn.classList.remove('hidden');
     savedBtn.classList.remove('hidden');
+    if (optMyListings) optMyListings.classList.remove('hidden');
+    if (optSaved) optSaved.classList.remove('hidden');
     if (notifDropdown) notifDropdown.classList.remove('hidden');
     authSlot.innerHTML = '';
     if (logoutBtn) logoutBtn.classList.remove('hidden');
@@ -245,6 +249,8 @@ function renderAuthSlot() {
   } else {
     myListingsBtn.classList.add('hidden');
     savedBtn.classList.add('hidden');
+    if (optMyListings) optMyListings.classList.add('hidden');
+    if (optSaved) optSaved.classList.add('hidden');
     if (notifDropdown) notifDropdown.classList.add('hidden');
     if (logoutBtn) logoutBtn.classList.add('hidden');
     if (logoutDivider) logoutDivider.classList.add('hidden');
@@ -1002,18 +1008,13 @@ function renderListingsGrid() {
             <div class="card-footer">
               <span>${escapeHtml(formatDate(item.created_at))}</span>
               <span class="card-stats-inline">
+                <button type="button" class="card-inline-like ${likeData.liked ? 'is-liked' : ''}" data-like-id="${item.id}" title="Ми се допаѓа">
+                  ${ICONS.thumb} <span>${likeData.count}</span>
+                </button>
                 <span title="Прегледи" style="display:inline-flex;align-items:center;gap:4px;">${ICONS.eye} ${viewsCount}</span>
                 <span title="Коментари" style="display:inline-flex;align-items:center;gap:4px;">${ICONS.comment} ${Number(item.comment_count || 0)}</span>
+                ${state.isFounder ? `<button type="button" class="card-inline-del" data-founder-del-id="${item.id}" title="Избриши оглас (Основач)">Избриши</button>` : ''}
               </span>
-            </div>
-            <div class="card-quick-actions">
-              <button type="button" class="card-mini-btn ${likeData.liked ? 'is-liked' : ''}" data-like-id="${item.id}" title="Ми се допаѓа">
-                ${ICONS.thumb} <span>${likeData.count}</span>
-              </button>
-              <button type="button" class="card-mini-btn" data-quickview-id="${item.id}" title="Брз преглед">${ICONS.search}</button>
-              <button type="button" class="card-mini-btn ${isCompared ? 'is-compared' : ''}" data-compare-id="${item.id}" title="Спореди">${ICONS.compare}</button>
-              <button type="button" class="card-mini-btn" data-hide-id="${item.id}" title="Сокриј оглас">✕</button>
-              ${state.isFounder ? `<button type="button" class="card-mini-btn" style="color:var(--danger);border-color:var(--danger);" data-founder-del-id="${item.id}" title="Избриши оглас (Основач)">Избриши</button>` : ''}
             </div>
           </div>
         </article>
@@ -1024,7 +1025,7 @@ function renderListingsGrid() {
   grid.querySelectorAll('.listing-card').forEach((card) => {
     const open = () => navigateTo('detail', Number(card.dataset.listingId));
     card.addEventListener('click', (e) => {
-      if (e.target.closest('.fav-btn, .card-mini-btn')) return;
+      if (e.target.closest('.fav-btn, .card-inline-like, .card-inline-del')) return;
       open();
     });
     card.addEventListener('keydown', (e) => {
@@ -2452,39 +2453,13 @@ function bindGlobalEvents() {
     btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
   });
 
-  const normalizeMkPhone = (raw) => {
-    const digits = String(raw || '').replace(/[^\d]/g, '');
-    if (!digits) return '';
-    if (digits.startsWith('389')) return `+${digits}`;
-    if (digits.startsWith('0')) return `+389${digits.slice(1)}`;
-    return `+389${digits}`;
-  };
-
-  let regMethod = 'email';
-  let pendingOtpPhone = '';
-  const switchRegMethod = (method) => {
-    regMethod = method;
-    pendingOtpPhone = '';
-    if ($('regMethodEmailBtn')) $('regMethodEmailBtn').classList.toggle('active', method === 'email');
-    if ($('regMethodPhoneBtn')) $('regMethodPhoneBtn').classList.toggle('active', method === 'phone');
-    if ($('regEmailGroup')) $('regEmailGroup').classList.toggle('hidden', method !== 'email');
-    if ($('regPhoneGroup')) $('regPhoneGroup').classList.toggle('hidden', method !== 'phone');
-    if ($('regOtpGroup')) $('regOtpGroup').classList.add('hidden');
-    if ($('regEmail')) $('regEmail').required = method === 'email';
-    if ($('regPhone')) $('regPhone').required = method === 'phone';
-  };
-  if ($('regMethodEmailBtn')) $('regMethodEmailBtn').addEventListener('click', () => switchRegMethod('email'));
-  if ($('regMethodPhoneBtn')) $('regMethodPhoneBtn').addEventListener('click', () => switchRegMethod('phone'));
-
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const rawIdentifier = $('loginEmail').value.trim();
-    const password = $('loginPassword').value;
     try {
-      const creds = rawIdentifier.includes('@')
-        ? { email: rawIdentifier, password }
-        : { phone: normalizeMkPhone(rawIdentifier), password };
-      const { error } = await supabaseClient.auth.signInWithPassword(creds);
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email: $('loginEmail').value.trim(),
+        password: $('loginPassword').value
+      });
       if (error) throw error;
       await refreshSession();
       onAuthSuccess();
@@ -2496,6 +2471,7 @@ function bindGlobalEvents() {
   $('registerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = $('regName').value.trim();
+    const email = $('regEmail').value.trim();
     const password = $('regPassword').value;
     const city = $('regCity').value;
 
@@ -2509,48 +2485,6 @@ function bindGlobalEvents() {
     }
 
     try {
-      if (regMethod === 'phone') {
-        const phone = normalizeMkPhone($('regPhone').value.trim());
-        if (phone.length < 11) {
-          showToast('Внесете валиден македонски телефонски број.', 'error');
-          return;
-        }
-        if (pendingOtpPhone) {
-          const token = ($('regOtpCode')?.value || '').trim();
-          if (token.length < 4) {
-            showToast('Внесете го СМС кодот за верификација.', 'error');
-            return;
-          }
-          const { error: otpErr } = await supabaseClient.auth.verifyOtp({
-            phone: pendingOtpPhone,
-            token,
-            type: 'sms'
-          });
-          if (otpErr) throw otpErr;
-          pendingOtpPhone = '';
-          await refreshSession();
-          onAuthSuccess();
-          return;
-        }
-
-        const { data, error } = await supabaseClient.auth.signUp({
-          phone,
-          password,
-          options: { data: { name, city, phone } }
-        });
-        if (error) throw error;
-        if (!data.session) {
-          pendingOtpPhone = phone;
-          if ($('regOtpGroup')) $('regOtpGroup').classList.remove('hidden');
-          showToast('Испратен е СМС код. Внесете го за верификација.', 'success');
-          return;
-        }
-        await refreshSession();
-        onAuthSuccess();
-        return;
-      }
-
-      const email = $('regEmail').value.trim();
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
@@ -2570,6 +2504,26 @@ function bindGlobalEvents() {
       showToast(translateAuthError(err), 'error');
     }
   });
+
+  if ($('facebookAuthBtn')) {
+    $('facebookAuthBtn').addEventListener('click', async () => {
+      if (!state.configured || !supabaseClient) {
+        showToast('Supabase не е конфигуриран.', 'error');
+        return;
+      }
+      try {
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+          provider: 'facebook',
+          options: {
+            redirectTo: window.location.origin + window.location.pathname
+          }
+        });
+        if (error) throw error;
+      } catch (err) {
+        showToast(translateAuthError(err), 'error');
+      }
+    });
+  }
 
   // Report Modal
   $('closeReportBtn').addEventListener('click', () => $('reportModal').classList.add('hidden'));

@@ -125,9 +125,9 @@ a:hover {
 }
 
 .nav-search {
-  flex: 1;
-  min-width: 180px;
-  max-width: 290px;
+  flex: 1 1 200px;
+  min-width: 160px;
+  max-width: 260px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -144,7 +144,8 @@ a:hover {
 
 .nav-search input {
   flex: 1;
-  padding: 7px 12px 7px 32px;
+  min-width: 0;
+  padding: 7px 10px 7px 32px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   font-size: 0.9rem;
@@ -3175,4 +3176,119 @@ html[data-simple="true"] .card-price {
 
 .btn-premium:hover {
   filter: brightness(1.06);
+}
+
+
+.reg-method-tab {
+  border: none;
+  background: transparent;
+  padding: 7px;
+  font-weight: 500;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-family: inherit;
+  min-height: 38px;
+  transition: background-color 140ms ease, color 140ms ease, transform 220ms var(--spring);
+}
+
+.reg-method-tab.active {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.nav-search .btn {
+  flex-shrink: 0;
+}
+
+
+.auth-oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.auth-oauth-divider::before,
+.auth-oauth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.btn-facebook {
+  background: #1877f2;
+  color: #ffffff;
+  font-weight: 600;
+  border: none;
+}
+
+.btn-facebook:hover {
+  background: #166fe5;
+}
+
+
+/* ==========================================================================
+   Clean & Spacious Layout Polish (Declutter)
+   ========================================================================== */
+.listings-grid {
+  gap: 18px;
+}
+
+.card-inline-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, transform 200ms var(--spring);
+}
+
+.card-inline-like:hover {
+  color: var(--ink);
+  background: var(--surface-muted);
+}
+
+.card-inline-like.is-liked {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.card-inline-del {
+  padding: 2px 7px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feature-strip {
+  gap: 6px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.feature-chip {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  border-color: var(--border);
+  background: transparent;
+}
+
+.recent-strip {
+  display: none !important;
 }
