@@ -1588,3 +1588,610 @@ a:hover {
 .footer-note {
   color: var(--ink-soft);
 }
+
+
+/* ==========================================================================
+   Опции Dropdown, Dark Mode, & Designer-Crafted Micro-interactions
+   ========================================================================== */
+
+/* Dark Mode Theme */
+html[data-theme="dark"] {
+  --bg: #111113;
+  --surface: #18181b;
+  --surface-muted: #222226;
+  --border: #2e2e34;
+  --border-strong: #3f3f46;
+  --ink: #f4f4f5;
+  --ink-muted: #a1a1aa;
+  --ink-soft: #71717a;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-soft: rgba(59, 130, 246, 0.14);
+  --dark: #f4f4f5;
+  --dark-hover: #e4e4e7;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --danger-hover: #dc2626;
+}
+
+html[data-theme="dark"] .btn-dark {
+  color: #18181b;
+}
+
+/* Compact View & Large Text Modes */
+html[data-compact="true"] .listings-grid {
+  gap: 12px;
+}
+
+html[data-compact="true"] .listing-card-body {
+  padding: 10px 12px;
+}
+
+html[data-large-text="true"] {
+  font-size: 17px;
+}
+
+/* 6. Stage the focus: dim background when Опции is open */
+.options-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 15, 20, 0.28);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 90;
+}
+
+.options-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 2. Expand the same element, don't swap it out, grow it */
+.options-dropdown {
+  position: relative;
+  z-index: 100;
+}
+
+.options-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.options-trigger:hover {
+  background: var(--surface-muted);
+}
+
+.options-trigger:active {
+  transform: scale(0.96);
+}
+
+.options-dropdown.is-open .options-trigger {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* 3. Crossfade icons with a blur */
+.options-trigger-icon,
+.options-icon-crossfade {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.options-trigger-icon svg,
+.options-icon-crossfade svg {
+  position: absolute;
+  transition:
+    opacity 220ms ease,
+    filter 220ms ease,
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.options-trigger .icon-close {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.7) rotate(-45deg);
+}
+
+.options-dropdown.is-open .options-trigger .icon-gear {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.7) rotate(45deg);
+}
+
+.options-dropdown.is-open .options-trigger .icon-close {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1) rotate(0deg);
+}
+
+/* Dark mode sun/moon crossfade with blur */
+.options-icon-crossfade .icon-moon {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.75) rotate(-20deg);
+}
+
+html[data-theme="dark"] .options-icon-crossfade .icon-sun {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.75) rotate(20deg);
+}
+
+html[data-theme="dark"] .options-icon-crossfade .icon-moon {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1) rotate(0deg);
+}
+
+/* 4. Rubber band past the edge + 5. Reveal with mask */
+.options-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06);
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.9) translateY(-6px);
+  clip-path: inset(0 0 100% 0 round 14px);
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 340ms cubic-bezier(0.34, 1.42, 0.64, 1),
+    clip-path 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+.options-dropdown.is-open .options-panel {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  clip-path: inset(0 0 0 0 round 14px);
+  pointer-events: auto;
+}
+
+.options-panel-inner {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 7. Fitts's law: generous >=44px hit targets */
+.options-row {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.options-row:hover {
+  background: var(--surface-muted);
+}
+
+.options-row:active {
+  transform: scale(0.985);
+}
+
+.options-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.options-icon-box,
+.options-icon-crossfade {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.options-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.options-row-text strong {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.options-row-text small {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+
+.options-chevron {
+  font-size: 1.2rem;
+  color: var(--ink-soft);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.options-profile.is-expanded .options-chevron {
+  transform: rotate(90deg);
+}
+
+/* In-place profile expansion (Tip 2: grow the same element) */
+.options-profile-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.options-profile.is-expanded .options-profile-expand {
+  grid-template-rows: 1fr;
+}
+
+.options-profile-form {
+  overflow: hidden;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.options-profile.is-expanded .options-profile-form {
+  padding: 6px 10px 10px;
+}
+
+.options-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.options-field label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.options-field input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.options-field input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.options-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.options-status {
+  font-size: 0.76rem;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.options-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 8px;
+}
+
+/* Rubber-band toggle switch */
+.options-switch {
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 180ms ease;
+}
+
+.options-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transform: translateX(0);
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.options-row[aria-checked="true"] .options-switch {
+  background: var(--primary);
+}
+
+.options-row[aria-checked="true"] .options-switch-thumb {
+  transform: translateX(18px);
+}
+
+/* 1. Pulse to confirm success */
+@keyframes optionsPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(21, 128, 61, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0);
+  }
+}
+
+.is-pulsing {
+  animation: optionsPulse 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+/* ==========================================================================
+   Site-Wide Designer Tips Layer
+   (Pulse, Grow-in-place, Blur Crossfade, Rubber-band, Mask Reveal,
+    Staged Focus, Fitts's Law, Hick's Law, Doherty Threshold <400ms)
+   ========================================================================== */
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --doherty-fast: 140ms;
+  --doherty-med: 260ms;
+}
+
+/* 6. Stage the focus: consistent keyboard focus ring site-wide */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 7. Fitts's law: generous, easy-to-hit targets across the site */
+.btn {
+  min-height: 40px;
+  transition:
+    background-color var(--doherty-fast) ease,
+    border-color var(--doherty-fast) ease,
+    color var(--doherty-fast) ease,
+    transform var(--doherty-med) var(--spring),
+    box-shadow var(--doherty-fast) ease;
+}
+
+.btn-sm {
+  min-height: 36px;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.nav-link {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition:
+    background-color var(--doherty-fast) ease,
+    color var(--doherty-fast) ease,
+    transform var(--doherty-med) var(--spring);
+}
+
+.nav-link:active {
+  transform: scale(0.96);
+}
+
+.icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+  transition:
+    background-color var(--doherty-fast) ease,
+    transform var(--doherty-med) var(--spring);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.auth-tab,
+.view-toggle-btn {
+  min-height: 38px;
+  transition:
+    background-color var(--doherty-fast) ease,
+    color var(--doherty-fast) ease,
+    transform var(--doherty-med) var(--spring);
+}
+
+.auth-tab:active,
+.view-toggle-btn:active {
+  transform: scale(0.96);
+}
+
+/* 4. Rubber band + 2. Grow in place on listing cards */
+.listing-card {
+  transition:
+    border-color var(--doherty-fast) ease,
+    transform var(--doherty-med) var(--spring),
+    box-shadow var(--doherty-med) var(--ease-out-expo);
+}
+
+.listing-card:hover {
+  transform: translateY(-3px) scale(1.01);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.08);
+}
+
+.listing-card:active {
+  transform: translateY(0) scale(0.99);
+}
+
+.card-media img {
+  transition: transform 320ms var(--ease-out-expo);
+}
+
+.listing-card:hover .card-media img {
+  transform: scale(1.03);
+}
+
+/* 7. Fitts's law + 3. Blur crossfade + 1. Pulse on favorite button */
+.fav-btn {
+  width: 38px;
+  height: 38px;
+  transition:
+    background-color var(--doherty-fast) ease,
+    color var(--doherty-fast) ease,
+    transform var(--doherty-med) var(--spring),
+    filter var(--doherty-fast) ease;
+}
+
+.fav-btn:hover {
+  transform: scale(1.08);
+}
+
+.fav-btn:active {
+  transform: scale(0.9);
+}
+
+.fav-btn svg {
+  transition:
+    transform var(--doherty-med) var(--spring),
+    filter 180ms ease;
+}
+
+.fav-btn.is-blurring svg {
+  filter: blur(3px);
+  transform: scale(0.8);
+}
+
+.fav-btn.saved {
+  animation: optionsPulse 480ms var(--ease-out-expo);
+}
+
+/* 5. Reveal with mask for views & cards */
+@keyframes maskRevealUp {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 14% 0 round 8px);
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 8px);
+    transform: translateY(0);
+  }
+}
+
+.view:not(.hidden) {
+  animation: maskRevealUp 260ms var(--ease-out-expo) both;
+}
+
+.listings-grid .listing-card {
+  animation: maskRevealUp 280ms var(--ease-out-expo) both;
+}
+
+.listings-grid .listing-card:nth-child(2) { animation-delay: 25ms; }
+.listings-grid .listing-card:nth-child(3) { animation-delay: 50ms; }
+.listings-grid .listing-card:nth-child(4) { animation-delay: 75ms; }
+.listings-grid .listing-card:nth-child(5) { animation-delay: 100ms; }
+.listings-grid .listing-card:nth-child(6) { animation-delay: 125ms; }
+
+/* 6. Stage the focus + 2. Grow element on Modals */
+.modal-backdrop {
+  backdrop-filter: blur(3px);
+  transition: opacity 200ms ease;
+}
+
+.modal-backdrop:not(.hidden) .modal-card {
+  animation: modalGrowIn 280ms var(--spring) both;
+}
+
+@keyframes modalGrowIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 1. Pulse + 5. Mask reveal on Toasts */
+.toast {
+  animation: maskRevealUp 220ms var(--spring) both;
+}
+
+.toast-success {
+  animation:
+    maskRevealUp 220ms var(--spring) both,
+    optionsPulse 520ms var(--ease-out-expo) 120ms;
+}
+
+/* Respect user reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

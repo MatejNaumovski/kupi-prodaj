@@ -660,6 +660,11 @@ async function toggleFavorite(listingId) {
   }
 
   const currentlySaved = state.favoriteIds.has(listingId);
+  const favBtnEl = document.querySelector(`.fav-btn[data-fav-id="${listingId}"]`);
+  if (favBtnEl) {
+    favBtnEl.classList.add('is-blurring');
+    setTimeout(() => favBtnEl.classList.remove('is-blurring'), 160);
+  }
   try {
     if (currentlySaved) {
       const { error } = await supabaseClient
@@ -688,7 +693,7 @@ async function toggleFavorite(listingId) {
     } else {
       renderListingsGrid();
     }
-    showToast(!currentlySaved ? 'Огласот е зачуван.' : 'Отстрането од зачувани.');
+    showToast(!currentlySaved ? 'Огласот е зачуван.' : 'Отстрането од зачувани.', !currentlySaved ? 'success' : 'default');
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -2038,6 +2043,7 @@ function onAuthSuccess() {
 async function initApp() {
   initSupabase();
   initStaticSelects();
+  initOptionsMenu();
   bindGlobalEvents();
   await refreshSession();
   handleHashChange();
@@ -2049,3 +2055,187 @@ async function initApp() {
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
+
+
+// ==========================================================================
+// Опции Dropdown (Profile, Dark Mode, Compact View, Large Text)
+// ==========================================================================
+const OPTIONS_STORAGE_KEY = 'kp_user_options_v1';
+
+function loadStoredOptions() {
+  try {
+    const raw = localStorage.getItem(OPTIONS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredOptions(opts) {
+  try {
+    localStorage.setItem(OPTIONS_STORAGE_KEY, JSON.stringify(opts));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function triggerPulse(el) {
+  if (!el) return;
+  el.classList.remove('is-pulsing');
+  void el.offsetWidth;
+  el.classList.add('is-pulsing');
+}
+
+function applyOptionsToDocument(opts) {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', opts.darkMode ? 'dark' : 'light');
+  root.setAttribute('data-compact', opts.compact ? 'true' : 'false');
+  root.setAttribute('data-large-text', opts.largeText ? 'true' : 'false');
+}
+
+function syncOptionsProfileUI(opts) {
+  const name = (state.user && state.user.name) || opts.profileName || 'Гостин';
+  const city = (state.user && state.user.city) || opts.profileCity || '';
+  const phone = (state.user && state.user.phone) || opts.profilePhone || '';
+  const bio = (state.user && state.user.bio) || opts.profileBio || '';
+
+  const avatarEl = $('optionsAvatar');
+  const nameEl = $('optionsProfileName');
+  const subEl = $('optionsProfileSub');
+  if (avatarEl) avatarEl.textContent = (name.trim()[0] || 'К').toUpperCase();
+  if (nameEl) nameEl.textContent = name;
+  if (subEl) subEl.textContent = city ? `${city} • Уреди профил` : 'Преглед и уредување профил';
+
+  if ($('optProfileName')) $('optProfileName').value = name === 'Гостин' ? '' : name;
+  if ($('optProfileCity')) $('optProfileCity').value = city;
+  if ($('optProfilePhone')) $('optProfilePhone').value = phone;
+  if ($('optProfileBio')) $('optProfileBio').value = bio;
+}
+
+function initOptionsMenu() {
+  const dropdown = $('optionsDropdown');
+  const trigger = $('optionsTrigger');
+  const backdrop = $('optionsBackdrop');
+  const profileSection = $('optionsProfileSection');
+  const profileToggle = $('optionsProfileToggle');
+  const profileForm = $('optionsProfileForm');
+  const darkBtn = $('optDarkModeBtn');
+  const compactBtn = $('optCompactBtn');
+  const largeTextBtn = $('optLargeTextBtn');
+
+  if (!dropdown || !trigger) return;
+
+  let opts = loadStoredOptions();
+  applyOptionsToDocument(opts);
+  syncOptionsProfileUI(opts);
+
+  const syncSwitchStates = () => {
+    if (darkBtn) darkBtn.setAttribute('aria-checked', String(Boolean(opts.darkMode)));
+    if (compactBtn) compactBtn.setAttribute('aria-checked', String(Boolean(opts.compact)));
+    if (largeTextBtn) largeTextBtn.setAttribute('aria-checked', String(Boolean(opts.largeText)));
+  };
+  syncSwitchStates();
+
+  const setOpen = (open) => {
+    dropdown.classList.toggle('is-open', open);
+    if (backdrop) backdrop.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+    if (open) {
+      syncOptionsProfileUI(opts);
+    }
+  };
+
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(!dropdown.classList.contains('is-open'));
+  });
+
+  if (backdrop) {
+    backdrop.addEventListener('click', () => setOpen(false));
+  }
+
+  document.addEventListener('click', (e) => {
+    if (dropdown.classList.contains('is-open') && !dropdown.contains(e.target)) {
+      setOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dropdown.classList.contains('is-open')) {
+      setOpen(false);
+      trigger.focus();
+    }
+  });
+
+  if (profileToggle && profileSection) {
+    profileToggle.addEventListener('click', () => {
+      const expanded = !profileSection.classList.contains('is-expanded');
+      profileSection.classList.toggle('is-expanded', expanded);
+      profileToggle.setAttribute('aria-expanded', String(expanded));
+    });
+  }
+
+  if (profileForm) {
+    profileForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newName = ($('optProfileName')?.value || '').trim() || 'Гостин';
+      const newCity = ($('optProfileCity')?.value || '').trim();
+      const newPhone = ($('optProfilePhone')?.value || '').trim();
+      const newBio = ($('optProfileBio')?.value || '').trim();
+
+      opts = {
+        ...opts,
+        profileName: newName,
+        profileCity: newCity,
+        profilePhone: newPhone,
+        profileBio: newBio,
+      };
+      saveStoredOptions(opts);
+
+      if (state.user) {
+        state.user.name = newName;
+        state.user.city = newCity;
+        state.user.phone = newPhone;
+        state.user.bio = newBio;
+        if (typeof renderAuthSlot === 'function') renderAuthSlot();
+      }
+
+      syncOptionsProfileUI(opts);
+      const saveBtn = $('optProfileSaveBtn');
+      triggerPulse(saveBtn);
+
+      const statusEl = $('optProfileStatus');
+      if (statusEl) {
+        statusEl.textContent = 'Зачувано ✓';
+        setTimeout(() => {
+          statusEl.textContent = '';
+        }, 2000);
+      }
+
+      if (state.configured && state.user && typeof supabaseClient !== 'undefined' && supabaseClient) {
+        try {
+          await supabaseClient.auth.updateUser({
+            data: { name: newName, city: newCity, phone: newPhone, bio: newBio },
+          });
+        } catch {
+          // local state already updated optimistically
+        }
+      }
+    });
+  }
+
+  const bindToggle = (btn, key) => {
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      opts = { ...opts, [key]: !opts[key] };
+      saveStoredOptions(opts);
+      applyOptionsToDocument(opts);
+      syncSwitchStates();
+      triggerPulse(btn);
+    });
+  };
+
+  bindToggle(darkBtn, 'darkMode');
+  bindToggle(compactBtn, 'compact');
+  bindToggle(largeTextBtn, 'largeText');
+}

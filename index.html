@@ -40,12 +40,108 @@
         </button>
         <button type="button" class="nav-link hidden" data-nav="my-listings" id="navMyListings">Мои огласи</button>
         <button type="button" class="btn btn-primary btn-sm" data-nav="publish" id="navPublish">+ Објави оглас</button>
+        <div class="options-dropdown" id="optionsDropdown">
+          <button
+            type="button"
+            class="options-trigger"
+            id="optionsTrigger"
+            aria-expanded="false"
+            aria-controls="optionsPanel"
+          >
+            <span class="options-trigger-icon" aria-hidden="true">
+              <svg class="icon-gear" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg class="icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </span>
+            <span class="options-trigger-label">Опции</span>
+          </button>
+
+          <div class="options-panel" id="optionsPanel" role="region" aria-label="Опции">
+            <div class="options-panel-inner">
+              <!-- Profile Section (expands in-place) -->
+              <div class="options-section options-profile" id="optionsProfileSection">
+                <button type="button" class="options-row options-profile-toggle" id="optionsProfileToggle" aria-expanded="false">
+                  <span class="options-avatar" id="optionsAvatar">К</span>
+                  <span class="options-row-text">
+                    <strong id="optionsProfileName">Гостин</strong>
+                    <small id="optionsProfileSub">Преглед и уредување профил</small>
+                  </span>
+                  <span class="options-chevron" aria-hidden="true">›</span>
+                </button>
+
+                <div class="options-profile-expand" id="optionsProfileExpand">
+                  <form class="options-profile-form" id="optionsProfileForm">
+                    <div class="options-field">
+                      <label for="optProfileName">Име</label>
+                      <input type="text" id="optProfileName" placeholder="Вашето име" maxlength="60" />
+                    </div>
+                    <div class="options-field">
+                      <label for="optProfileCity">Град</label>
+                      <input type="text" id="optProfileCity" placeholder="Скопје" maxlength="40" />
+                    </div>
+                    <div class="options-field">
+                      <label for="optProfilePhone">Телефон</label>
+                      <input type="tel" id="optProfilePhone" placeholder="07X XXX XXX" maxlength="25" />
+                    </div>
+                    <div class="options-field">
+                      <label for="optProfileBio">Краток опис</label>
+                      <input type="text" id="optProfileBio" placeholder="На пр. Одговорен продавач" maxlength="100" />
+                    </div>
+                    <div class="options-profile-actions">
+                      <button type="submit" class="btn btn-primary btn-sm" id="optProfileSaveBtn">Зачувај</button>
+                      <span class="options-status" id="optProfileStatus" aria-live="polite"></span>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div class="options-divider"></div>
+
+              <!-- Dark Mode Toggle (crossfade sun/moon with blur) -->
+              <button type="button" class="options-row" id="optDarkModeBtn" role="switch" aria-checked="false">
+                <span class="options-icon-crossfade" aria-hidden="true">
+                  <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                  <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Темен режим</strong>
+                  <small>Пријатен приказ навечер</small>
+                </span>
+                <span class="options-switch" aria-hidden="true"><span class="options-switch-thumb"></span></span>
+              </button>
+
+              <!-- Compact View Toggle -->
+              <button type="button" class="options-row" id="optCompactBtn" role="switch" aria-checked="false">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Компактен приказ</strong>
+                  <small>Повеќе огласи на екран</small>
+                </span>
+                <span class="options-switch" aria-hidden="true"><span class="options-switch-thumb"></span></span>
+              </button>
+
+              <!-- Large Text / Accessibility Toggle -->
+              <button type="button" class="options-row" id="optLargeTextBtn" role="switch" aria-checked="false">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Поголем текст</strong>
+                  <small>Полесно читање на детали</small>
+                </span>
+                <span class="options-switch" aria-hidden="true"><span class="options-switch-thumb"></span></span>
+              </button>
+            </div>
+          </div>
+        </div>
         <div class="auth-slot" id="authSlot">
           <button type="button" class="btn btn-outline btn-sm" id="openAuthBtn">Најава</button>
         </div>
       </nav>
     </div>
   </header>
+  <div class="options-backdrop" id="optionsBackdrop" aria-hidden="true"></div>
 
   <div class="subbar">
     <div class="container subbar-inner">
