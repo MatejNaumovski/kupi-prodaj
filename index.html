@@ -39,6 +39,7 @@
 
       <nav class="nav-actions" aria-label="Главна навигација">
         <button type="button" class="nav-link" data-nav="browse" id="navBrowse">Огласи</button>
+        <button type="button" class="nav-link" data-nav="live" id="navLive"><span class="live-dot" aria-hidden="true"></span>Во живо</button>
         <button type="button" class="nav-link hidden" data-nav="saved" id="navSaved" style="display:none !important;">Зачувани</button>
         <button type="button" class="nav-link" data-nav="messages" id="navMessages">
           Пораки
@@ -99,6 +100,14 @@
 
                 <div class="options-profile-expand" id="optionsProfileExpand">
                   <form class="options-profile-form" id="optionsProfileForm">
+                    <div class="options-field">
+                      <label>Профилна слика</label>
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <input type="file" id="optAvatarFileInput" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                        <button type="button" class="btn btn-outline btn-xs" id="optUploadAvatarBtn">Прикачи слика</button>
+                        <button type="button" class="btn btn-ghost btn-xs hidden" id="optMyProfileBtn">Мој профил</button>
+                      </div>
+                    </div>
                     <div class="options-field">
                       <label for="optProfileName">Име</label>
                       <input type="text" id="optProfileName" placeholder="Вашето име" maxlength="60" />
@@ -559,6 +568,25 @@
         </div>
         <div id="myListingsContainer" class="my-listings-list"></div>
       </div>
+    </section>
+
+    <!-- VIEW: LIVE FEED -->
+    <section id="viewLive" class="view hidden">
+      <div class="container my-listings-page">
+        <div class="page-head row-between">
+          <div>
+            <h1>Огласи во живо</h1>
+            <p>Сите нови огласи се појавуваат тука веднаш штом ќе бидат објавени.</p>
+          </div>
+          <span class="live-status-pill"><span class="live-dot" aria-hidden="true"></span> Во живо</span>
+        </div>
+        <div id="liveFeedList" class="live-feed-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: PUBLIC SELLER PROFILE -->
+    <section id="viewSellerProfile" class="view hidden">
+      <div class="container my-listings-page" id="sellerProfileContainer"></div>
     </section>
   </main>
 

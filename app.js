@@ -501,7 +501,8 @@ async function refreshSession() {
       email: session.user.email || '',
       name: (profile && profile.name) || meta.name || fallbackName,
       city: (profile && profile.city) || meta.city || 'Скопје',
-      phone: session.user.phone || meta.phone || ''
+      phone: session.user.phone || meta.phone || '',
+      avatar_url: (profile && profile.avatar_url) || meta.avatar_url || ''
     };
     await Promise.all([
       refreshUnreadAndFavorites(),
@@ -590,6 +591,8 @@ function setActiveView(viewName) {
   state.view = viewName;
   const views = {
     browse: $('viewBrowse'),
+    live: $('viewLive'),
+    'seller-profile': $('viewSellerProfile'),
     detail: $('viewDetail'),
     publish: $('viewPublish'),
     messages: $('viewMessages'),
@@ -597,6 +600,7 @@ function setActiveView(viewName) {
   };
 
   Object.entries(views).forEach(([key, el]) => {
+    if (!el) return;
     el.classList.toggle('hidden', key !== viewName);
     el.classList.toggle('active', key === viewName);
   });
@@ -615,6 +619,14 @@ function setActiveView(viewName) {
 }
 
 function navigateTo(viewName, param = null, updateHash = true) {
+  if (viewName === 'live') {
+    if (updateHash) location.hash = '#/vo-zivo';
+    setActiveView('live');
+    loadLiveFeed();
+    subscribeLiveFeedRealtime();
+    return;
+  }
+
   if (viewName === 'saved') {
     if (!state.user) {
       openAuthModal('login', () => navigateTo('saved'));
@@ -632,13 +644,9 @@ function navigateTo(viewName, param = null, updateHash = true) {
   }
 
   if (viewName === 'seller' && param) {
-    state.filters.favoritesOnly = false;
-    state.filters.sellerId = String(param);
     if (updateHash) location.hash = `#/prodavac/${param}`;
-    setActiveView('browse');
-    renderCategoryBar();
-    loadSellerFilterInfo(String(param));
-    loadListings();
+    setActiveView('seller-profile');
+    loadSellerProfilePage(String(param));
     return;
   }
 
@@ -715,6 +723,10 @@ function handleHashChange() {
   const editMatch = hash.match(/^#\/izmeni\/(\d+)$/);
   if (editMatch) {
     navigateTo('publish', Number(editMatch[1]), false);
+    return;
+  }
+  if (hash === '#/vo-zivo') {
+    navigateTo('live', null, false);
     return;
   }
   if (hash === '#/zacuvani') {
@@ -1271,10 +1283,14 @@ function renderListingDetail() {
         <div class="card contact-card">
           <h3>Продавач и контакт</h3>
           <div class="seller-row">
-            <div class="avatar-circle">${sellerInitial}</div>
+            <div class="avatar-circle">${
+              safeImageUrl(item.seller?.avatar_url)
+                ? `<img src="${escapeHtml(safeImageUrl(item.seller.avatar_url))}" alt="" />`
+                : sellerInitial
+            }</div>
             <div>
               <button type="button" class="seller-link-btn" id="viewSellerListingsBtn">${escapeHtml(item.seller_name)}</button>
-              <div class="comment-date">${escapeHtml(item.city)} · види ги сите огласи</div>
+              <div class="comment-date">${escapeHtml(item.city)} · види профил и огласи</div>
             </div>
           </div>
 
@@ -1284,9 +1300,12 @@ function renderListingDetail() {
             </a>
             <div class="contact-row">
               <small>Телефон</small>
-              <a href="tel:${escapeHtml(item.contact_phone)}" style="display:inline-flex;align-items:center;gap:6px;">
-                ${ICONS.phone} <strong>${escapeHtml(item.contact_phone)}</strong>
-              </a>
+              <div style="display:inline-flex;align-items:center;gap:8px;">
+                <a href="tel:${escapeHtml(item.contact_phone)}" style="display:inline-flex;align-items:center;gap:6px;">
+                  ${ICONS.phone} <strong>${escapeHtml(item.contact_phone)}</strong>
+                </a>
+                <button type="button" class="btn btn-ghost btn-xs" id="copyPhoneBtn">Копирај</button>
+              </div>
             </div>
             ${
               item.contact_email
@@ -1404,6 +1423,17 @@ function renderListingDetail() {
       renderListingDetail();
     });
   });
+
+  if ($('copyPhoneBtn')) {
+    $('copyPhoneBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(item.contact_phone || '');
+        showToast('Телефонскиот број е копиран.', 'success');
+      } catch {
+        showToast('Копирањето не успеа.', 'error');
+      }
+    });
+  }
 
   $('copyLinkBtn').addEventListener('click', async () => {
     try {
@@ -2644,10 +2674,18 @@ function syncOptionsProfileUI(opts) {
   const phone = (state.user && state.user.phone) || opts.profilePhone || '';
   const bio = (state.user && state.user.bio) || opts.profileBio || '';
 
+  const avatarUrl = (state.user && state.user.avatar_url) || opts.avatarUrl || '';
   const avatarEl = $('optionsAvatar');
   const nameEl = $('optionsProfileName');
   const subEl = $('optionsProfileSub');
-  if (avatarEl) avatarEl.textContent = (name.trim()[0] || 'К').toUpperCase();
+  const myProfBtn = $('optMyProfileBtn');
+  if (avatarEl) {
+    const safeAv = safeImageUrl(avatarUrl);
+    avatarEl.innerHTML = safeAv
+      ? `<img src="${escapeHtml(safeAv)}" alt="" />`
+      : escapeHtml((name.trim()[0] || 'К').toUpperCase());
+  }
+  if (myProfBtn) myProfBtn.classList.toggle('hidden', !state.user);
   if (nameEl) {
     nameEl.innerHTML = state.isFounder
       ? `${escapeHtml(name)} <span class="founder-badge">${escapeHtml(state.founderBadge || 'Основач')}</span>`
@@ -2738,6 +2776,68 @@ function initOptionsMenu() {
   if ($('optIsBusiness') && $('optBusinessFields')) {
     $('optIsBusiness').addEventListener('change', (e) => {
       $('optBusinessFields').classList.toggle('hidden', !e.target.checked);
+    });
+  }
+
+  if ($('optMyProfileBtn')) {
+    $('optMyProfileBtn').addEventListener('click', () => {
+      if (!state.user) return;
+      setOpen(false);
+      navigateTo('seller', state.user.id);
+    });
+  }
+
+  if ($('optUploadAvatarBtn') && $('optAvatarFileInput')) {
+    $('optUploadAvatarBtn').addEventListener('click', () => {
+      if (!state.user) {
+        openAuthModal('login');
+        return;
+      }
+      $('optAvatarFileInput').click();
+    });
+    $('optAvatarFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || !state.user) return;
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Сликата надминува 5 MB.', 'error');
+        return;
+      }
+      $('optUploadAvatarBtn').disabled = true;
+      $('optUploadAvatarBtn').textContent = 'Се проверува...';
+      try {
+        const safety = await checkImageSafety(file);
+        if (!safety.safe) {
+          showToast(safety.reason, 'error');
+          return;
+        }
+        $('optUploadAvatarBtn').textContent = 'Се прикачува...';
+        const ext = (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        const path = `${state.user.id}/avatar-${Date.now()}.${ext}`;
+        const { error: upErr } = await supabaseClient.storage
+          .from('listing-images')
+          .upload(path, file, { contentType: file.type, upsert: true });
+        if (upErr) throw upErr;
+        const { data: pub } = supabaseClient.storage.from('listing-images').getPublicUrl(path);
+        const avatarUrl = pub?.publicUrl || '';
+        if (!avatarUrl) throw new Error('Грешка при добивање линк.');
+
+        opts = { ...opts, avatarUrl };
+        saveStoredOptions(opts);
+        state.user.avatar_url = avatarUrl;
+        syncOptionsProfileUI(opts);
+
+        await supabaseClient.auth.updateUser({ data: { avatar_url: avatarUrl } }).catch(() => {});
+        await supabaseClient.from('profiles').update({ avatar_url: avatarUrl }).eq('id', state.user.id).catch(() => {});
+
+        triggerPulse($('optUploadAvatarBtn'));
+        showToast('Профилната слика е зачувана!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Грешка при прикачување.', 'error');
+      } finally {
+        $('optUploadAvatarBtn').disabled = false;
+        $('optUploadAvatarBtn').textContent = 'Прикачи слика';
+      }
     });
   }
 
@@ -3660,3 +3760,249 @@ function initNotifications() {
     }
   }, 15000);
 }
+
+
+// ==========================================================================
+// Live Feed (Real-time New Listings Stream)
+// ==========================================================================
+let _liveFeedChannel = null;
+let _liveFeedItems = [];
+let _liveFeedTimer = null;
+
+function renderLiveFeed() {
+  const listEl = $('liveFeedList');
+  if (!listEl) return;
+
+  if (!_liveFeedItems.length) {
+    listEl.innerHTML = '<div class="empty-state"><h3>Нема огласи во живо</h3><p>Новите огласи ќе се појават тука штом бидат објавени.</p></div>';
+    return;
+  }
+
+  listEl.innerHTML = _liveFeedItems
+    .map((item) => {
+      const imgUrl = safeImageUrl(Array.isArray(item.images) ? item.images[0] : '');
+      const prem = isListingPremium(item);
+      return `
+        <article class="live-feed-item ${prem ? 'is-premium' : ''}" data-live-id="${item.id}" tabindex="0" role="button">
+          ${
+            imgUrl
+              ? `<img class="live-feed-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" />`
+              : `<div class="live-feed-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--ink-soft);">${ICONS.camera}</div>`
+          }
+          <div class="live-feed-body">
+            <h3>${prem ? '<span class="premium-badge-inline" style="margin-right:6px;">ПРЕМИУМ</span>' : ''}${escapeHtml(item.title)}</h3>
+            <div class="live-feed-meta">${escapeHtml(item.category)} · ${escapeHtml(item.city)}</div>
+          </div>
+          <div class="live-feed-right">
+            <div class="live-feed-price">${escapeHtml(formatPrice(item.price, item.currency))}</div>
+            <div class="live-feed-time">${escapeHtml(formatDate(item.created_at))}</div>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('[data-live-id]').forEach((el) => {
+    const open = () => navigateTo('detail', Number(el.dataset.liveId));
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
+    });
+  });
+}
+
+async function loadLiveFeed() {
+  if (!state.configured || !supabaseClient) return;
+  try {
+    const { data, error } = await supabaseClient
+      .from('listings')
+      .select('id, title, category, city, price, currency, images, status, is_premium, created_at, description, contact_note')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(25);
+    if (error) throw error;
+    _liveFeedItems = (data || []).filter((r) => !containsProhibitedContent(r.title, r.description, r.contact_note));
+    renderLiveFeed();
+  } catch {
+    // ignore transient fetch errors
+  }
+}
+
+function subscribeLiveFeedRealtime() {
+  if (!state.configured || !supabaseClient) return;
+  if (!_liveFeedChannel) {
+    try {
+      _liveFeedChannel = supabaseClient
+        .channel('kp-live-listings-feed')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'listings' }, (payload) => {
+          const row = payload.new;
+          if (!row || row.status !== 'active') return;
+          if (containsProhibitedContent(row.title, row.description, row.contact_note)) return;
+          _liveFeedItems = [row, ..._liveFeedItems.filter((x) => x.id !== row.id)].slice(0, 25);
+          if (state.view === 'live') {
+            renderLiveFeed();
+            showToast(`Нов оглас во живо: ${row.title}`, 'success');
+          }
+        })
+        .subscribe();
+    } catch {
+      // fallback polling handles updates
+    }
+  }
+  if (!_liveFeedTimer) {
+    _liveFeedTimer = setInterval(() => {
+      if (state.view === 'live') {
+        loadLiveFeed();
+      }
+    }, 12000);
+  }
+}
+
+
+// ==========================================================================
+// Public User Profile Page (Avatar, Active & Past Listings, Share)
+// ==========================================================================
+async function loadSellerProfilePage(sellerId) {
+  const container = $('sellerProfileContainer');
+  if (!container) return;
+  container.innerHTML = '<div class="card detail-content-card">Се вчитува профилот...</div>';
+
+  if (!state.configured || !supabaseClient) {
+    container.innerHTML = '<div class="card detail-content-card">Supabase не е конфигуриран.</div>';
+    return;
+  }
+
+  try {
+    const [{ data: seller }, { data: rows, error }] = await Promise.all([
+      supabaseClient.from('profiles').select('*').eq('id', sellerId).maybeSingle(),
+      supabaseClient
+        .from('listings')
+        .select('*')
+        .eq('user_id', sellerId)
+        .order('created_at', { ascending: false })
+    ]);
+    if (error) throw error;
+
+    const cleanRows = (rows || []).filter((r) => !containsProhibitedContent(r.title, r.description, r.contact_note));
+    const activeItems = cleanRows.filter((r) => r.status === 'active');
+    const pastItems = cleanRows.filter((r) => r.status !== 'active');
+
+    const isOwn = state.user && state.user.id === sellerId;
+    const opts = typeof loadStoredOptions === 'function' ? loadStoredOptions() : {};
+    const displayName = (seller && seller.name) || (isOwn && state.user.name) || 'Корисник';
+    const displayCity = (seller && seller.city) || (isOwn && state.user.city) || 'Македонија';
+    const avatarUrl = safeImageUrl((seller && seller.avatar_url) || (isOwn && (state.user.avatar_url || opts.avatarUrl)) || '');
+    const memberSince = seller?.created_at ? formatDate(seller.created_at) : '';
+    const initial = escapeHtml((displayName.trim()[0] || 'К').toUpperCase());
+
+    const biz = isOwn && opts.isBusiness && opts.bizName ? opts : null;
+    const bizHtml = biz
+      ? `<div class="biz-card-box" style="margin-top:8px;">
+           <div><span class="biz-badge">Бизнис продавач</span> <strong>${escapeHtml(biz.bizName)}</strong></div>
+           ${biz.bizTaxId ? `<div>ЕДБ: ${escapeHtml(biz.bizTaxId)}</div>` : ''}
+           ${biz.bizAddress ? `<div>Адреса: ${escapeHtml(biz.bizAddress)}</div>` : ''}
+           ${biz.bizHours ? `<div>Работно време: ${escapeHtml(biz.bizHours)}</div>` : ''}
+         </div>`
+      : '';
+
+    let currentTab = 'active';
+    const renderTab = () => {
+      const list = currentTab === 'active' ? activeItems : pastItems;
+      const cardsHtml = list.length
+        ? `<div class="listings-grid">${list
+            .map((item) => {
+              const imgUrl = safeImageUrl(Array.isArray(item.images) ? item.images[0] : '');
+              return `
+                <article class="listing-card ${isListingPremium(item) ? 'is-premium' : ''}" data-prof-listing="${item.id}" tabindex="0" role="button">
+                  <div class="card-media">
+                    ${
+                      imgUrl
+                        ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+                        : `<div class="card-placeholder">${ICONS.camera}<span>Без слика</span></div>`
+                    }
+                    ${item.status === 'sold' ? '<span class="card-badge-sold">ПРОДАДЕНО</span>' : ''}
+                  </div>
+                  <div class="card-body">
+                    <div class="card-top-meta"><span>${escapeHtml(item.category)}</span><span>${escapeHtml(item.city)}</span></div>
+                    <h3 class="card-title">${escapeHtml(item.title)}</h3>
+                    <div class="card-price"><span>${escapeHtml(formatPrice(item.price, item.currency))}</span></div>
+                    <div class="card-footer"><span>${escapeHtml(formatDate(item.created_at))}</span></div>
+                  </div>
+                </article>
+              `;
+            })
+            .join('')}</div>`
+        : `<div class="empty-state"><h3>${currentTab === 'active' ? 'Нема активни огласи' : 'Нема минати огласи'}</h3></div>`;
+
+      container.innerHTML = `
+        <div class="page-head">
+          <button type="button" class="btn btn-ghost btn-sm" id="profBackBtn">← Назад кон огласите</button>
+        </div>
+        <div class="profile-hero">
+          <div class="profile-hero-left">
+            <div class="profile-avatar-lg">
+              ${avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(displayName)}" />` : initial}
+            </div>
+            <div class="profile-hero-meta">
+              <h1>${escapeHtml(displayName)} ${isOwn && state.isFounder ? `<span class="founder-badge">${escapeHtml(state.founderBadge || 'Основач')}</span>` : ''}</h1>
+              <div class="comment-date">${escapeHtml(displayCity)}${memberSince ? ` · Член од ${escapeHtml(memberSince)}` : ''}</div>
+              ${bizHtml}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="shareProfileBtn">${ICONS.share} Копирај профил</button>
+          </div>
+        </div>
+
+        <div class="profile-tabs" role="tablist">
+          <button type="button" class="profile-tab-btn ${currentTab === 'active' ? 'active' : ''}" data-ptab="active">Активни (${activeItems.length})</button>
+          <button type="button" class="profile-tab-btn ${currentTab === 'past' ? 'active' : ''}" data-ptab="past">Минати / Продадени (${pastItems.length})</button>
+        </div>
+
+        ${cardsHtml}
+      `;
+
+      $('profBackBtn').addEventListener('click', () => navigateTo('browse'));
+      $('shareProfileBtn').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          showToast('Линкот до профилот е копиран.', 'success');
+        } catch {
+          showToast('Копирањето не успеа.', 'error');
+        }
+      });
+      container.querySelectorAll('[data-ptab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentTab = btn.dataset.ptab;
+          renderTab();
+        });
+      });
+      container.querySelectorAll('[data-prof-listing]').forEach((card) => {
+        card.addEventListener('click', () => navigateTo('detail', Number(card.dataset.profListing)));
+      });
+    };
+
+    renderTab();
+  } catch (err) {
+    container.innerHTML = `<div class="card detail-content-card"><p>${escapeHtml(err.message || 'Грешка при вчитување профил.')}</p></div>`;
+  }
+}
+
+// Keyboard ArrowLeft / ArrowRight navigation for listing image gallery
+document.addEventListener('keydown', (e) => {
+  if (state.view !== 'detail' || !state.activeListing) return;
+  const imgs = Array.isArray(state.activeListing.images) ? state.activeListing.images : [];
+  if (imgs.length < 2) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  if (e.key === 'ArrowRight') {
+    state.activeListingImageIdx = (state.activeListingImageIdx + 1) % imgs.length;
+    renderListingDetail();
+  } else if (e.key === 'ArrowLeft') {
+    state.activeListingImageIdx = (state.activeListingImageIdx - 1 + imgs.length) % imgs.length;
+    renderListingDetail();
+  }
+});
