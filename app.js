@@ -324,9 +324,50 @@ async function refreshUnreadAndFavorites() {
   }
 }
 
+async function verifyFounderStatus(accessToken) {
+  state.isFounder = false;
+  state.founderBadge = '';
+  if (!accessToken) return;
+  try {
+    const res = await fetch('/.netlify/functions/founder', {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.isFounder) {
+      state.isFounder = true;
+      state.founderBadge = data.badge || 'Основач';
+    }
+  } catch {
+    state.isFounder = false;
+  }
+}
+
+async function founderDeleteListing(listingId) {
+  if (!state.isFounder) return;
+  openConfirmModal('Бришење оглас (Основач)', 'Дали сте сигурни дека сакате трајно да го избришете овој оглас?', async () => {
+    try {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const token = session?.access_token;
+      if (!token) throw new Error('Недостасува сесија.');
+      const res = await fetch(`/.netlify/functions/founder?id=${encodeURIComponent(listingId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || 'Грешка при бришење.');
+      showToast('Огласот е избришан од Основач.', 'success');
+      navigateTo('browse');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+}
+
 async function refreshSession() {
   if (!state.configured) {
     state.user = null;
+    state.isFounder = false;
     renderAuthSlot();
     return;
   }
@@ -334,6 +375,7 @@ async function refreshSession() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session || !session.user) {
       state.user = null;
+      state.isFounder = false;
       state.favoriteIds = new Set();
       state.unreadMessages = 0;
       renderAuthSlot();
@@ -347,16 +389,23 @@ async function refreshSession() {
       .maybeSingle();
 
     const meta = session.user.user_metadata || {};
+    const fallbackName = session.user.email
+      ? session.user.email.split('@')[0]
+      : (session.user.phone || 'Корисник');
     state.user = {
       id: session.user.id,
-      email: session.user.email,
-      name: (profile && profile.name) || meta.name || session.user.email.split('@')[0],
+      email: session.user.email || '',
+      name: (profile && profile.name) || meta.name || fallbackName,
       city: (profile && profile.city) || meta.city || 'Скопје',
-      phone: meta.phone || ''
+      phone: session.user.phone || meta.phone || ''
     };
-    await refreshUnreadAndFavorites();
+    await Promise.all([
+      refreshUnreadAndFavorites(),
+      verifyFounderStatus(session.access_token)
+    ]);
   } catch {
     state.user = null;
+    state.isFounder = false;
   }
   renderAuthSlot();
 }
@@ -1162,16 +1211,15 @@ function renderListingDetail() {
         </div>
 
         ${
-          isOwner
+          isOwner || state.isFounder
             ? `
               <div class="card owner-card">
                 <h3>Управување</h3>
                 <div class="owner-actions">
-                  <button type="button" class="btn btn-outline btn-sm" id="editListingBtn">Измени оглас</button>
-                  <button type="button" class="btn btn-outline btn-sm" id="toggleSoldBtn">
-                    ${item.status === 'sold' ? 'Врати во активни' : 'Означи како продадено'}
-                  </button>
-                  <button type="button" class="btn btn-danger btn-sm" id="deleteListingBtn">Избриши оглас</button>
+                  ${isOwner ? `<button type="button" class="btn btn-outline btn-sm" id="editListingBtn">Измени оглас</button>` : ''}
+                  ${isOwner ? `<button type="button" class="btn btn-outline btn-sm" id="toggleSoldBtn">${item.status === 'sold' ? 'Врати во активни' : 'Означи како продадено'}</button>` : ''}
+                  ${isOwner ? `<button type="button" class="btn btn-danger btn-sm" id="deleteListingBtn">Избриши оглас</button>` : ''}
+                  ${!isOwner && state.isFounder ? `<button type="button" class="btn btn-danger btn-sm" id="founderDeleteListingBtn">Избриши (Основач)</button>` : ''}
                 </div>
               </div>
             `
@@ -1213,6 +1261,9 @@ function renderListingDetail() {
     $('detailPersonalNote').addEventListener('input', (e) => {
       saveListingNote(item.id, e.target.value);
     });
+  }
+  if ($('founderDeleteListingBtn')) {
+    $('founderDeleteListingBtn').addEventListener('click', () => founderDeleteListing(item.id));
   }
 
   if (currentImg) {
@@ -1304,12 +1355,14 @@ function renderCommentsHtml(comments, listingOwnerId) {
 
   return comments
     .map((c) => {
-      const canDelete = state.user && (state.user.id === c.user_id || state.user.id === listingOwnerId);
+      const canDelete = state.user && (state.user.id === c.user_id || state.user.id === listingOwnerId || state.isFounder);
+      const isFounderComment = state.isFounder && state.user && c.user_id === state.user.id;
       return `
         <div class="comment-item" data-comment-id="${c.id}">
           <div class="comment-head">
             <div>
               <span class="comment-author">${escapeHtml(c.author_name)}</span>
+              ${isFounderComment ? `<span class="founder-badge" style="margin-left:6px;">${escapeHtml(state.founderBadge || 'Основач')}</span>` : ''}
               ${c.user_id === listingOwnerId ? '<span class="status-tag" style="margin-left:6px;">Продавач</span>' : ''}
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -2116,13 +2169,39 @@ function bindGlobalEvents() {
     btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
   });
 
+  const normalizeMkPhone = (raw) => {
+    const digits = String(raw || '').replace(/[^\d]/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('389')) return `+${digits}`;
+    if (digits.startsWith('0')) return `+389${digits.slice(1)}`;
+    return `+389${digits}`;
+  };
+
+  let regMethod = 'email';
+  let pendingOtpPhone = '';
+  const switchRegMethod = (method) => {
+    regMethod = method;
+    pendingOtpPhone = '';
+    if ($('regMethodEmailBtn')) $('regMethodEmailBtn').classList.toggle('active', method === 'email');
+    if ($('regMethodPhoneBtn')) $('regMethodPhoneBtn').classList.toggle('active', method === 'phone');
+    if ($('regEmailGroup')) $('regEmailGroup').classList.toggle('hidden', method !== 'email');
+    if ($('regPhoneGroup')) $('regPhoneGroup').classList.toggle('hidden', method !== 'phone');
+    if ($('regOtpGroup')) $('regOtpGroup').classList.add('hidden');
+    if ($('regEmail')) $('regEmail').required = method === 'email';
+    if ($('regPhone')) $('regPhone').required = method === 'phone';
+  };
+  if ($('regMethodEmailBtn')) $('regMethodEmailBtn').addEventListener('click', () => switchRegMethod('email'));
+  if ($('regMethodPhoneBtn')) $('regMethodPhoneBtn').addEventListener('click', () => switchRegMethod('phone'));
+
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const rawIdentifier = $('loginEmail').value.trim();
+    const password = $('loginPassword').value;
     try {
-      const { error } = await supabaseClient.auth.signInWithPassword({
-        email: $('loginEmail').value.trim(),
-        password: $('loginPassword').value
-      });
+      const creds = rawIdentifier.includes('@')
+        ? { email: rawIdentifier, password }
+        : { phone: normalizeMkPhone(rawIdentifier), password };
+      const { error } = await supabaseClient.auth.signInWithPassword(creds);
       if (error) throw error;
       await refreshSession();
       onAuthSuccess();
@@ -2134,9 +2213,7 @@ function bindGlobalEvents() {
   $('registerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = $('regName').value.trim();
-    const email = $('regEmail').value.trim();
     const password = $('regPassword').value;
-    const phone = $('regPhone').value.trim();
     const city = $('regCity').value;
 
     if (name.length < 2) {
@@ -2149,10 +2226,52 @@ function bindGlobalEvents() {
     }
 
     try {
+      if (regMethod === 'phone') {
+        const phone = normalizeMkPhone($('regPhone').value.trim());
+        if (phone.length < 11) {
+          showToast('Внесете валиден македонски телефонски број.', 'error');
+          return;
+        }
+        if (pendingOtpPhone) {
+          const token = ($('regOtpCode')?.value || '').trim();
+          if (token.length < 4) {
+            showToast('Внесете го СМС кодот за верификација.', 'error');
+            return;
+          }
+          const { error: otpErr } = await supabaseClient.auth.verifyOtp({
+            phone: pendingOtpPhone,
+            token,
+            type: 'sms'
+          });
+          if (otpErr) throw otpErr;
+          pendingOtpPhone = '';
+          await refreshSession();
+          onAuthSuccess();
+          return;
+        }
+
+        const { data, error } = await supabaseClient.auth.signUp({
+          phone,
+          password,
+          options: { data: { name, city, phone } }
+        });
+        if (error) throw error;
+        if (!data.session) {
+          pendingOtpPhone = phone;
+          if ($('regOtpGroup')) $('regOtpGroup').classList.remove('hidden');
+          showToast('Испратен е СМС код. Внесете го за верификација.', 'success');
+          return;
+        }
+        await refreshSession();
+        onAuthSuccess();
+        return;
+      }
+
+      const email = $('regEmail').value.trim();
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
-        options: { data: { name, city, phone } }
+        options: { data: { name, city } }
       });
       if (error) throw error;
 
@@ -2289,7 +2408,11 @@ function syncOptionsProfileUI(opts) {
   const nameEl = $('optionsProfileName');
   const subEl = $('optionsProfileSub');
   if (avatarEl) avatarEl.textContent = (name.trim()[0] || 'К').toUpperCase();
-  if (nameEl) nameEl.textContent = name;
+  if (nameEl) {
+    nameEl.innerHTML = state.isFounder
+      ? `${escapeHtml(name)} <span class="founder-badge">${escapeHtml(state.founderBadge || 'Основач')}</span>`
+      : escapeHtml(name);
+  }
   if (subEl) subEl.textContent = city ? `${city} • Уреди профил` : 'Преглед и уредување профил';
 
   if ($('optProfileName')) $('optProfileName').value = name === 'Гостин' ? '' : name;
@@ -2500,6 +2623,11 @@ function getListingLikeState(id, baseLikes = 0) {
 }
 
 function toggleListingLike(id) {
+  if (!state.user) {
+    openAuthModal('login', () => toggleListingLike(id));
+    showToast('Најавете се за да ви се допадне огласот.');
+    return { liked: false, count: 0 };
+  }
   const store = readJsonStore(KP_LIKES_KEY, {});
   const prev = Boolean(store[id]?.liked);
   store[id] = { liked: !prev };

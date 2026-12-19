@@ -2229,7 +2229,8 @@ html[data-theme="dark"] .brand-mark {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-top: 16px;
+  margin-bottom: 14px;
 }
 
 .feature-chip {
@@ -2826,4 +2827,18 @@ html[data-theme="dark"] .fav-btn.saved {
   .cookie-banner-actions {
     justify-content: flex-end;
   }
+}
+
+
+.founder-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
 }

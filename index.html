@@ -500,8 +500,8 @@
 
       <form id="loginForm" class="auth-form">
         <div class="field">
-          <label for="loginEmail">Е-пошта</label>
-          <input type="email" id="loginEmail" required placeholder="ime@primer.mk" />
+          <label for="loginEmail">Е-пошта или телефон</label>
+          <input type="text" id="loginEmail" required placeholder="ime@primer.mk или 07X XXX XXX" />
         </div>
         <div class="field">
           <label for="loginPassword">Лозинка</label>
@@ -515,23 +515,29 @@
           <label for="regName">Име и презиме *</label>
           <input type="text" id="regName" required minlength="2" placeholder="пр. Александар Трајковски" />
         </div>
-        <div class="field">
+        <div class="auth-tabs" role="group" aria-label="Начин на регистрација">
+          <button type="button" class="auth-tab active" data-reg-method="email" id="regMethodEmailBtn">Е-пошта</button>
+          <button type="button" class="auth-tab" data-reg-method="phone" id="regMethodPhoneBtn">Телефон</button>
+        </div>
+        <div class="field" id="regEmailGroup">
           <label for="regEmail">Е-пошта *</label>
           <input type="email" id="regEmail" required placeholder="aleksandar@primer.mk" />
+        </div>
+        <div class="field hidden" id="regPhoneGroup">
+          <label for="regPhone">Телефонски број *</label>
+          <input type="tel" id="regPhone" placeholder="070 000 000 или +389 70 000 000" />
         </div>
         <div class="field">
           <label for="regPassword">Лозинка (минимум 6 карактери) *</label>
           <input type="password" id="regPassword" required minlength="6" placeholder="••••••••" />
         </div>
-        <div class="form-grid">
-          <div class="field">
-            <label for="regPhone">Телефон</label>
-            <input type="tel" id="regPhone" placeholder="070 000 000" />
-          </div>
-          <div class="field">
-            <label for="regCity">Град</label>
-            <select id="regCity"></select>
-          </div>
+        <div class="field">
+          <label for="regCity">Град</label>
+          <select id="regCity"></select>
+        </div>
+        <div class="field hidden" id="regOtpGroup">
+          <label for="regOtpCode">СМС код за верификација *</label>
+          <input type="text" id="regOtpCode" inputmode="numeric" maxlength="8" placeholder="Внесете 6-цифрен код" />
         </div>
         <label class="consent-check-row" for="regConsent">
           <input type="checkbox" id="regConsent" required />
