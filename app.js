@@ -2079,19 +2079,23 @@ async function openConversation(convId) {
 }
 
 function renderChatThread(conv, messages) {
+  const otherId = state.user && state.user.id === conv.buyer_id ? conv.seller_id : conv.buyer_id;
   const otherName = state.user && state.user.id === conv.buyer_id ? conv.seller_name : conv.buyer_name;
   const chatPane = $('chatPane');
 
   chatPane.innerHTML = `
     <div class="chat-header">
-      <div>
-        <strong>${escapeHtml(otherName)}</strong>
+      <div class="chat-header-info">
+        <button type="button" class="seller-link-btn chat-user-btn" id="chatOpenProfileBtn">${escapeHtml(otherName)}</button>
         <div class="comment-date">
           <a href="#/oglas/${conv.listing_id}">${escapeHtml(conv.listing_title)}</a>
           · ${escapeHtml(formatPrice(conv.listing_price, conv.listing_currency))}
         </div>
       </div>
-      <a href="#/oglas/${conv.listing_id}" class="btn btn-outline btn-xs">Отвори оглас</a>
+      <div class="chat-header-actions">
+        <button type="button" class="btn btn-outline btn-xs" id="chatMakeOfferBtn">Понуди цена</button>
+        <a href="#/oglas/${conv.listing_id}" class="btn btn-outline btn-xs">Отвори оглас</a>
+      </div>
     </div>
 
     <div class="chat-messages" id="chatMessagesList">
@@ -2100,26 +2104,54 @@ function renderChatThread(conv, messages) {
           ? messages
               .map((m) => {
                 const mine = state.user && m.sender_id === state.user.id;
-                return `
-                  <div class="msg-bubble ${mine ? 'msg-mine' : 'msg-theirs'}">
-                    <div>${escapeHtml(m.body)}</div>
-                    <span class="msg-time">${escapeHtml(formatDate(m.created_at))}</span>
-                  </div>
-                `;
+                return `<div class="msg-bubble ${mine ? 'msg-mine' : 'msg-theirs'}"><div class="msg-text">${escapeHtml(m.body)}</div><span class="msg-time">${escapeHtml(formatDate(m.created_at))}</span></div>`;
               })
               .join('')
           : '<div class="chat-empty"><p>Напишете ја првата порака.</p></div>'
       }
     </div>
 
+    <div class="chat-quick-bar" id="chatQuickBar">
+      <button type="button" class="chat-quick-chip" data-chat-quick="Дали е сè уште достапно?">Достапно?</button>
+      <button type="button" class="chat-quick-chip" data-chat-quick="Кога може да се види во живо?">Средба во живо?</button>
+      <button type="button" class="chat-quick-chip" data-chat-quick="Која е последната цена?">Последна цена?</button>
+    </div>
+
     <form class="chat-composer" id="chatComposerForm">
       <input type="text" id="chatMessageInput" maxlength="2000" placeholder="Напишете порака..." autocomplete="off" required />
-      <button type="submit" class="btn btn-dark">Испрати</button>
+      <button type="submit" class="btn btn-primary chat-send-btn">Испрати</button>
     </form>
   `;
 
   const msgBox = $('chatMessagesList');
   msgBox.scrollTop = msgBox.scrollHeight;
+
+  if ($('chatOpenProfileBtn') && otherId) {
+    $('chatOpenProfileBtn').addEventListener('click', () => navigateTo('seller', otherId));
+  }
+
+  if ($('chatMakeOfferBtn')) {
+    $('chatMakeOfferBtn').addEventListener('click', () => {
+      const offer = prompt('Внесете ваша понуда (пр. 500 € или 30.000 ден.):');
+      if (offer && offer.trim()) {
+        const input = $('chatMessageInput');
+        if (input) {
+          input.value = `Здраво, нудам ${offer.trim()} за „${conv.listing_title}“. Дали ви одговара?`;
+          input.focus();
+        }
+      }
+    });
+  }
+
+  chatPane.querySelectorAll('[data-chat-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = $('chatMessageInput');
+      if (input) {
+        input.value = btn.dataset.chatQuick;
+        input.focus();
+      }
+    });
+  });
 
   $('chatComposerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
