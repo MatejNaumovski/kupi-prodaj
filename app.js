@@ -230,22 +230,25 @@ function renderAuthSlot() {
   const authSlot = $('authSlot');
   const myListingsBtn = $('navMyListings');
   const savedBtn = $('navSaved');
+  const logoutBtn = $('optLogoutBtn');
+  const logoutDivider = $('optLogoutDivider');
 
   if (state.user) {
     myListingsBtn.classList.remove('hidden');
     savedBtn.classList.remove('hidden');
-    authSlot.innerHTML = `
-      <div class="user-pill">
-        <span>${escapeHtml(state.user.name)}</span>
-        <button type="button" class="btn btn-outline btn-xs" id="logoutBtn">Одјава</button>
-      </div>
-    `;
-    $('logoutBtn').addEventListener('click', handleLogout);
+    authSlot.innerHTML = '';
+    if (logoutBtn) logoutBtn.classList.remove('hidden');
+    if (logoutDivider) logoutDivider.classList.remove('hidden');
   } else {
     myListingsBtn.classList.add('hidden');
     savedBtn.classList.add('hidden');
+    if (logoutBtn) logoutBtn.classList.add('hidden');
+    if (logoutDivider) logoutDivider.classList.add('hidden');
     authSlot.innerHTML = `<button type="button" class="btn btn-outline btn-sm" id="openAuthBtn">Најава</button>`;
     $('openAuthBtn').addEventListener('click', () => openAuthModal('login'));
+  }
+  if (typeof syncOptionsProfileUI === 'function') {
+    syncOptionsProfileUI(typeof loadStoredOptions === 'function' ? loadStoredOptions() : {});
   }
   updateUnreadBadge(state.unreadMessages);
 }
@@ -2382,6 +2385,14 @@ function initOptionsMenu() {
   bindToggle(darkBtn, 'darkMode');
   bindToggle(compactBtn, 'compact');
   bindToggle(largeTextBtn, 'largeText');
+
+  const optLogoutBtn = $('optLogoutBtn');
+  if (optLogoutBtn) {
+    optLogoutBtn.addEventListener('click', () => {
+      setOpen(false);
+      handleLogout();
+    });
+  }
 }
 
 

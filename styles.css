@@ -126,8 +126,8 @@ a:hover {
 
 .nav-search {
   flex: 1;
-  min-width: 220px;
-  max-width: 400px;
+  min-width: 180px;
+  max-width: 290px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2622,4 +2622,47 @@ html[data-theme="dark"] .brand-mark {
     width: 42px;
     height: 42px;
   }
+}
+
+
+/* ==========================================================================
+   Dark Mode Contrast & Navbar Single-Row Polish
+   ========================================================================== */
+html[data-theme="dark"] .cat-chip.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+html[data-theme="dark"] .nav-search .btn-dark {
+  background: var(--surface-muted);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+}
+
+html[data-theme="dark"] .nav-search .btn-dark:hover {
+  background: var(--border);
+}
+
+html[data-theme="dark"] .fav-btn {
+  background: rgba(24, 24, 27, 0.78);
+  color: #e4e4e7;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+html[data-theme="dark"] .fav-btn:hover {
+  background: rgba(24, 24, 27, 0.94);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .fav-btn.saved {
+  color: var(--danger);
+}
+
+.options-logout-row {
+  color: var(--danger);
+}
+
+.options-logout-row .options-icon-box {
+  color: var(--danger);
 }
