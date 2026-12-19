@@ -2827,8 +2827,12 @@ function initOptionsMenu() {
         state.user.avatar_url = avatarUrl;
         syncOptionsProfileUI(opts);
 
-        await supabaseClient.auth.updateUser({ data: { avatar_url: avatarUrl } }).catch(() => {});
-        await supabaseClient.from('profiles').update({ avatar_url: avatarUrl }).eq('id', state.user.id).catch(() => {});
+        try {
+          await supabaseClient.auth.updateUser({ data: { avatar_url: avatarUrl } });
+        } catch {}
+        try {
+          await supabaseClient.from('profiles').update({ avatar_url: avatarUrl }).eq('id', state.user.id);
+        } catch {}
 
         triggerPulse($('optUploadAvatarBtn'));
         showToast('Профилната слика е зачувана!', 'success');
