@@ -2842,3 +2842,337 @@ html[data-theme="dark"] .fav-btn.saved {
   letter-spacing: 0.03em;
   vertical-align: middle;
 }
+
+
+/* ==========================================================================
+   User Notifications Bell & Dropdown
+   ========================================================================== */
+.notif-dropdown {
+  position: relative;
+  z-index: 98;
+}
+
+.notif-trigger {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.notif-trigger:hover {
+  background: var(--surface-muted);
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 330px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18);
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.92) translateY(-6px);
+  clip-path: inset(0 0 100% 0 round 14px);
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 300ms var(--spring),
+    clip-path 260ms var(--ease-out-expo);
+  overflow: hidden;
+}
+
+.notif-dropdown.is-open .notif-panel {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  clip-path: inset(0 0 0 0 round 14px);
+  pointer-events: auto;
+}
+
+.notif-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.notif-list {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-item {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background-color 120ms ease;
+}
+
+.notif-item:last-child {
+  border-bottom: none;
+}
+
+.notif-item:hover {
+  background: var(--surface-muted);
+}
+
+.notif-item.is-unread {
+  background: var(--primary-soft);
+}
+
+.notif-item-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.notif-item-body {
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-item-time {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+
+.notif-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 520px) {
+  .notif-panel {
+    position: fixed;
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+
+/* Dark mode chat message contrast */
+html[data-theme="dark"] .msg-mine {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .chat-composer input {
+  background: var(--bg);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+
+/* ==========================================================================
+   Senior-Friendly Features: Big Call Button, Help Guide, & Simple Mode
+   ========================================================================== */
+.call-now-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+  background: var(--success);
+  color: #ffffff !important;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none !important;
+  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.25);
+  transition: transform 220ms var(--spring), filter 140ms ease;
+}
+
+.call-now-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.call-now-btn:active {
+  transform: scale(0.97);
+}
+
+.help-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.help-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.help-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.help-step strong {
+  display: block;
+  font-size: 0.92rem;
+  margin-bottom: 2px;
+}
+
+.help-step p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+/* Simple Mode: hide secondary clutter, enlarge essentials */
+html[data-simple="true"] {
+  font-size: 17px;
+}
+
+html[data-simple="true"] .feature-strip,
+html[data-simple="true"] .recent-strip,
+html[data-simple="true"] .card-quick-actions,
+html[data-simple="true"] .detail-extra-box,
+html[data-simple="true"] .quick-msg-box,
+html[data-simple="true"] .view-toggle {
+  display: none !important;
+}
+
+html[data-simple="true"] .card-title {
+  font-size: 1.08rem;
+}
+
+html[data-simple="true"] .card-price {
+  font-size: 1.18rem;
+}
+
+
+/* ==========================================================================
+   Premium Listing (100 MKD) — Golden Frame, Glow & Badge
+   ========================================================================== */
+.listing-card.is-premium {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 8px 24px rgba(245, 158, 11, 0.22);
+}
+
+.listing-card.is-premium:hover {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45), 0 12px 30px rgba(245, 158, 11, 0.34);
+}
+
+.detail-content-card.is-premium {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 10px 28px rgba(245, 158, 11, 0.20);
+}
+
+.card-badge-premium {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #18181b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.45);
+  z-index: 2;
+}
+
+.premium-badge-inline {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #18181b;
+  font-size: 0.74rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.premium-promo-box {
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.premium-modal-summary {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 0.88rem;
+}
+
+.btn-premium {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #18181b;
+  font-weight: 700;
+  border: none;
+}
+
+.btn-premium:hover {
+  filter: brightness(1.06);
+}

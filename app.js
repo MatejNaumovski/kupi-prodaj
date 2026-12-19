@@ -232,16 +232,20 @@ function renderAuthSlot() {
   const savedBtn = $('navSaved');
   const logoutBtn = $('optLogoutBtn');
   const logoutDivider = $('optLogoutDivider');
+  const notifDropdown = $('notifDropdown');
 
   if (state.user) {
     myListingsBtn.classList.remove('hidden');
     savedBtn.classList.remove('hidden');
+    if (notifDropdown) notifDropdown.classList.remove('hidden');
     authSlot.innerHTML = '';
     if (logoutBtn) logoutBtn.classList.remove('hidden');
     if (logoutDivider) logoutDivider.classList.remove('hidden');
+    if (typeof loadUserNotifications === 'function') loadUserNotifications();
   } else {
     myListingsBtn.classList.add('hidden');
     savedBtn.classList.add('hidden');
+    if (notifDropdown) notifDropdown.classList.add('hidden');
     if (logoutBtn) logoutBtn.classList.add('hidden');
     if (logoutDivider) logoutDivider.classList.add('hidden');
     authSlot.innerHTML = `<button type="button" class="btn btn-outline btn-sm" id="openAuthBtn">Најава</button>`;
@@ -293,6 +297,93 @@ function containsProhibitedContent(...fields) {
     .map((v) => String(v))
     .join(' ');
   return PROHIBITED_PATTERNS.some((rx) => rx.test(combined));
+}
+
+const KP_PREMIUM_KEY = 'kp_premium_v1';
+
+function getLocalPremiumSet() {
+  try {
+    const raw = localStorage.getItem(KP_PREMIUM_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function setLocalPremium(id, enabled = true) {
+  const set = getLocalPremiumSet();
+  if (enabled) set.add(Number(id));
+  else set.delete(Number(id));
+  try {
+    localStorage.setItem(KP_PREMIUM_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isListingPremium(item) {
+  if (!item) return false;
+  return Boolean(item.is_premium) || getLocalPremiumSet().has(Number(item.id));
+}
+
+async function activateListingPremium(listingId) {
+  setLocalPremium(listingId, true);
+  if (state.configured && supabaseClient) {
+    try {
+      await supabaseClient
+        .from('listings')
+        .update({ is_premium: true, updated_at: new Date().toISOString() })
+        .eq('id', Number(listingId));
+    } catch {
+      // Fallback persisted locally if column is not yet added in Supabase
+    }
+  }
+}
+
+let _pendingPremiumCallback = null;
+
+function openPremiumPayModal(onPaid) {
+  if (state.isFounder) {
+    if (onPaid) onPaid();
+    return;
+  }
+  const modal = $('premiumPayModal');
+  const form = $('premiumPayForm');
+  if (!modal || !form) {
+    if (onPaid) onPaid();
+    return;
+  }
+  form.reset();
+  _pendingPremiumCallback = onPaid;
+  modal.classList.remove('hidden');
+}
+
+function initPremiumPayModal() {
+  const modal = $('premiumPayModal');
+  const form = $('premiumPayForm');
+  if (!modal || !form) return;
+  const close = () => {
+    modal.classList.add('hidden');
+    _pendingPremiumCallback = null;
+  };
+  if ($('closePremiumPayBtn')) $('closePremiumPayBtn').addEventListener('click', close);
+  if ($('cancelPremiumPayBtn')) $('cancelPremiumPayBtn').addEventListener('click', close);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) close();
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('confirmPremiumPayBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const cb = _pendingPremiumCallback;
+      modal.classList.add('hidden');
+      _pendingPremiumCallback = null;
+      if (cb) await cb();
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 }
 
 function toMkd(price, currency) {
@@ -761,7 +852,8 @@ async function loadListings() {
       images: Array.isArray(row.images) ? row.images : [],
       seller_name: row.seller?.name || 'Корисник',
       comment_count: row.comments?.[0]?.count || 0,
-      is_favorited: state.favoriteIds.has(row.id)
+      is_favorited: state.favoriteIds.has(row.id),
+      is_premium: isListingPremium(row)
     }));
 
     mapped = mapped.filter((item) => {
@@ -779,6 +871,9 @@ async function loadListings() {
     } else if (state.filters.sort === 'price_desc') {
       mapped.sort((a, b) => toMkd(b.price, b.currency) - toMkd(a.price, a.currency));
     }
+
+    // Premium listings always appear first
+    mapped.sort((a, b) => (b.is_premium ? 1 : 0) - (a.is_premium ? 1 : 0));
 
     state.listings = mapped;
     renderListingsGrid();
@@ -882,9 +977,10 @@ function renderListingsGrid() {
           : `≈ ${Math.round(Number(item.price || 0) / EUR_TO_MKD).toLocaleString('mk-MK')} €`;
 
       return `
-        <article class="listing-card" data-listing-id="${item.id}" tabindex="0" role="button" aria-label="${escapeHtml(item.title)}">
+        <article class="listing-card ${item.is_premium ? 'is-premium' : ''}" data-listing-id="${item.id}" tabindex="0" role="button" aria-label="${escapeHtml(item.title)}">
           <div class="card-media">
             ${mediaHtml}
+            ${item.is_premium ? '<span class="card-badge-premium">ПРЕМИУМ</span>' : ''}
             ${item.status === 'sold' ? '<span class="card-badge-sold">ПРОДАДЕНО</span>' : ''}
             ${isFresh && item.status !== 'sold' ? '<span class="card-fresh-badge">НОВО ДЕНЕС</span>' : ''}
             ${hasDrop ? '<span class="card-drop-badge">НАМАЛЕНА ЦЕНА</span>' : ''}
@@ -1017,7 +1113,8 @@ async function loadListingDetail(listingId) {
       ...row,
       images: Array.isArray(row.images) ? row.images : [],
       seller_name: row.seller?.name || 'Корисник',
-      is_favorited: state.favoriteIds.has(row.id)
+      is_favorited: state.favoriteIds.has(row.id),
+      is_premium: isListingPremium(row)
     };
     state.activeListingImageIdx = 0;
     state.activeComments = comments || [];
@@ -1101,8 +1198,9 @@ function renderListingDetail() {
           }
         </div>
 
-        <div class="card detail-content-card">
+        <div class="card detail-content-card ${item.is_premium ? 'is-premium' : ''}">
           <div class="detail-meta-row">
+            ${item.is_premium ? '<span class="premium-badge-inline">ПРЕМИУМ</span>' : ''}
             <span>${escapeHtml(item.category)}</span>
             <span>·</span>
             <span>Состојба: ${escapeHtml(item.condition)}</span>
@@ -1180,6 +1278,9 @@ function renderListingDetail() {
           </div>
 
           <div class="contact-list">
+            <a href="tel:${escapeHtml(item.contact_phone)}" class="call-now-btn">
+              ${ICONS.phone} <span>Јави се на ${escapeHtml(item.contact_phone)}</span>
+            </a>
             <div class="contact-row">
               <small>Телефон</small>
               <a href="tel:${escapeHtml(item.contact_phone)}" style="display:inline-flex;align-items:center;gap:6px;">
@@ -1231,6 +1332,7 @@ function renderListingDetail() {
               <div class="card owner-card">
                 <h3>Управување</h3>
                 <div class="owner-actions">
+                  ${isOwner && !item.is_premium ? `<button type="button" class="btn btn-premium btn-sm" id="detailActivatePremiumBtn">${state.isFounder ? 'Активирај Премиум (Бесплатно)' : 'Активирај Премиум (100 ден.)'}</button>` : ''}
                   ${isOwner ? `<button type="button" class="btn btn-outline btn-sm" id="editListingBtn">Измени оглас</button>` : ''}
                   ${isOwner ? `<button type="button" class="btn btn-outline btn-sm" id="toggleSoldBtn">${item.status === 'sold' ? 'Врати во активни' : 'Означи како продадено'}</button>` : ''}
                   ${isOwner ? `<button type="button" class="btn btn-danger btn-sm" id="deleteListingBtn">Избриши оглас</button>` : ''}
@@ -1279,6 +1381,16 @@ function renderListingDetail() {
   }
   if ($('founderDeleteListingBtn')) {
     $('founderDeleteListingBtn').addEventListener('click', () => founderDeleteListing(item.id));
+  }
+  if ($('detailActivatePremiumBtn')) {
+    $('detailActivatePremiumBtn').addEventListener('click', () => {
+      openPremiumPayModal(async () => {
+        await activateListingPremium(item.id);
+        item.is_premium = true;
+        showToast('Огласот е активиран како Премиум!', 'success');
+        renderListingDetail();
+      });
+    });
   }
 
   if (currentImg) {
@@ -1529,6 +1641,10 @@ async function preparePublishForm(editId = null) {
       $('carMileage').value = l.car_mileage !== null ? String(l.car_mileage) : '';
       $('carFuel').value = l.car_fuel || '';
       $('carTransmission').value = l.car_transmission || '';
+      if ($('itemIsPremium')) {
+        $('itemIsPremium').checked = isListingPremium(l);
+        $('itemIsPremium').dataset.alreadyPremium = isListingPremium(l) ? '1' : '0';
+      }
       state.uploadedImages = (Array.isArray(l.images) ? l.images : [])
         .map(safeImageUrl)
         .filter(Boolean)
@@ -2073,13 +2189,14 @@ async function loadMyListings() {
                 : `<div class="my-listing-thumb" style="display:flex;align-items:center;justify-content:center;color:var(--ink-soft);">${ICONS.camera}</div>`
             }
             <div class="my-listing-info">
-              <h3><a href="#/oglas/${item.id}">${escapeHtml(item.title)}</a></h3>
+              <h3><a href="#/oglas/${item.id}">${escapeHtml(item.title)}</a> ${isListingPremium(item) ? '<span class="premium-badge-inline">ПРЕМИУМ</span>' : ''}</h3>
               <div class="comment-date">
                 ${escapeHtml(formatPrice(item.price, item.currency))} · ${escapeHtml(item.category)} · ${escapeHtml(item.city)}
                 ${item.status === 'sold' ? '· <strong style="color:var(--danger);">ПРОДАДЕНО</strong>' : '· <strong style="color:var(--success);">Активен</strong>'}
               </div>
             </div>
             <div class="my-listing-actions">
+              ${!isListingPremium(item) ? `<button type="button" class="btn btn-premium btn-xs my-prem-btn" data-id="${item.id}">${state.isFounder ? 'Премиум (Бесплатно)' : 'Премиум (100 ден.)'}</button>` : ''}
               <button type="button" class="btn btn-outline btn-xs my-edit-btn" data-id="${item.id}">Измени</button>
               <button type="button" class="btn btn-outline btn-xs my-toggle-btn" data-id="${item.id}" data-status="${item.status}">
                 ${item.status === 'sold' ? 'Активирај' : 'Означи продадено'}
@@ -2091,6 +2208,16 @@ async function loadMyListings() {
       })
       .join('');
 
+    container.querySelectorAll('.my-prem-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.id);
+        openPremiumPayModal(async () => {
+          await activateListingPremium(id);
+          showToast('Огласот е активиран како Премиум!', 'success');
+          loadMyListings();
+        });
+      });
+    });
     container.querySelectorAll('.my-edit-btn').forEach((btn) => {
       btn.addEventListener('click', () => navigateTo('publish', Number(btn.dataset.id)));
     });
@@ -2268,36 +2395,51 @@ function bindGlobalEvents() {
       updated_at: new Date().toISOString()
     };
 
-    const submitBtn = $('submitListingBtn');
-    submitBtn.disabled = true;
-    try {
-      let savedId;
-      if (editId) {
-        const { data, error } = await supabaseClient
-          .from('listings')
-          .update(payload)
-          .eq('id', Number(editId))
-          .select('id')
-          .single();
-        if (error) throw error;
-        savedId = data.id;
-        showToast('Огласот е изменет.', 'success');
-      } else {
-        const { data, error } = await supabaseClient
-          .from('listings')
-          .insert(payload)
-          .select('id')
-          .single();
-        if (error) throw error;
-        savedId = data.id;
-        showToast('Огласот е објавен!', 'success');
+    const wantPremium = Boolean($('itemIsPremium')?.checked);
+    const alreadyPremium = editId && $('itemIsPremium')?.dataset.alreadyPremium === '1';
+
+    const executeSave = async (activatePrem) => {
+      const submitBtn = $('submitListingBtn');
+      submitBtn.disabled = true;
+      try {
+        let savedId;
+        if (editId) {
+          const { data, error } = await supabaseClient
+            .from('listings')
+            .update(payload)
+            .eq('id', Number(editId))
+            .select('id')
+            .single();
+          if (error) throw error;
+          savedId = data.id;
+          showToast('Огласот е изменет.', 'success');
+        } else {
+          const { data, error } = await supabaseClient
+            .from('listings')
+            .insert(payload)
+            .select('id')
+            .single();
+          if (error) throw error;
+          savedId = data.id;
+          showToast('Огласот е објавен!', 'success');
+        }
+        if (activatePrem) {
+          await activateListingPremium(savedId);
+          showToast('Премиум промоцијата (100 ден.) е активирана!', 'success');
+        }
+        navigateTo('detail', savedId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
       }
-      navigateTo('detail', savedId);
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      submitBtn.disabled = false;
+    };
+
+    if (wantPremium && !alreadyPremium) {
+      openPremiumPayModal(() => executeSave(true));
+      return;
     }
+    await executeSave(false);
   });
 
   // Auth Modal
@@ -2490,6 +2632,8 @@ async function initApp() {
   initOptionsMenu();
   initExtraFeatures();
   initLegalAndCompliance();
+  initNotifications();
+  initPremiumPayModal();
   bindGlobalEvents();
   await refreshSession();
   handleHashChange();
@@ -2537,6 +2681,7 @@ function applyOptionsToDocument(opts) {
   root.setAttribute('data-theme', opts.darkMode ? 'dark' : 'light');
   root.setAttribute('data-compact', opts.compact ? 'true' : 'false');
   root.setAttribute('data-large-text', opts.largeText ? 'true' : 'false');
+  root.setAttribute('data-simple', opts.simpleMode ? 'true' : 'false');
 }
 
 function syncOptionsProfileUI(opts) {
@@ -2581,6 +2726,7 @@ function initOptionsMenu() {
   const darkBtn = $('optDarkModeBtn');
   const compactBtn = $('optCompactBtn');
   const largeTextBtn = $('optLargeTextBtn');
+  const simpleModeBtn = $('optSimpleModeBtn');
 
   if (!dropdown || !trigger) return;
 
@@ -2592,6 +2738,7 @@ function initOptionsMenu() {
     if (darkBtn) darkBtn.setAttribute('aria-checked', String(Boolean(opts.darkMode)));
     if (compactBtn) compactBtn.setAttribute('aria-checked', String(Boolean(opts.compact)));
     if (largeTextBtn) largeTextBtn.setAttribute('aria-checked', String(Boolean(opts.largeText)));
+    if (simpleModeBtn) simpleModeBtn.setAttribute('aria-checked', String(Boolean(opts.simpleMode)));
   };
   syncSwitchStates();
 
@@ -2715,6 +2862,35 @@ function initOptionsMenu() {
   bindToggle(darkBtn, 'darkMode');
   bindToggle(compactBtn, 'compact');
   bindToggle(largeTextBtn, 'largeText');
+  bindToggle(simpleModeBtn, 'simpleMode');
+
+  const browserNotifBtn = $('optBrowserNotifsBtn');
+  if (browserNotifBtn) {
+    const syncNotifSwitch = () => {
+      const enabled = Boolean(opts.browserNotifs) && (typeof Notification === 'undefined' || Notification.permission === 'granted');
+      browserNotifBtn.setAttribute('aria-checked', String(enabled));
+    };
+    syncNotifSwitch();
+    browserNotifBtn.addEventListener('click', async () => {
+      const next = !opts.browserNotifs;
+      if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            showToast('Дозволете известувања во прелистувачот.', 'error');
+            return;
+          }
+        } catch {
+          // ignore permission errors
+        }
+      }
+      opts = { ...opts, browserNotifs: next };
+      saveStoredOptions(opts);
+      syncNotifSwitch();
+      triggerPulse(browserNotifBtn);
+      showToast(next ? 'Известувањата се вклучени.' : 'Известувањата се исклучени.', next ? 'success' : 'default');
+    });
+  }
 
   const optLogoutBtn = $('optLogoutBtn');
   if (optLogoutBtn) {
@@ -3248,6 +3424,26 @@ function initLegalAndCompliance() {
     }
   });
 
+  // Help modal (3-step guide)
+  const helpModal = $('helpModal');
+  const closeHelp = () => helpModal && helpModal.classList.add('hidden');
+  if ($('openHelpBtn') && helpModal) {
+    $('openHelpBtn').addEventListener('click', () => helpModal.classList.remove('hidden'));
+  }
+  if ($('closeHelpBtn')) $('closeHelpBtn').addEventListener('click', closeHelp);
+  if ($('helpOkBtn')) $('helpOkBtn').addEventListener('click', closeHelp);
+  if (helpModal) {
+    helpModal.addEventListener('click', (e) => {
+      if (e.target === helpModal) closeHelp();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && helpModal && !helpModal.classList.contains('hidden')) {
+      closeHelp();
+    }
+  });
+
   const banner = $('cookieConsentBanner');
   const saveConsent = (level) => {
     try {
@@ -3285,4 +3481,228 @@ function initLegalAndCompliance() {
       banner.classList.remove('hidden');
     });
   }
+}
+
+
+// ==========================================================================
+// User Notifications (Messages & Comments on Own Listings)
+// ==========================================================================
+const KP_NOTIF_SEEN_KEY = 'kp_notif_seen_ts_v1';
+let _notifChannel = null;
+let _notifItems = [];
+let _knownNotifKeys = new Set();
+
+function getNotifSeenTs() {
+  try {
+    return Number(localStorage.getItem(KP_NOTIF_SEEN_KEY) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function setNotifSeenTs(ts) {
+  try {
+    localStorage.setItem(KP_NOTIF_SEEN_KEY, String(ts));
+  } catch {
+    // ignore
+  }
+}
+
+function fireBrowserNotification(title, body) {
+  const opts = typeof loadStoredOptions === 'function' ? loadStoredOptions() : {};
+  if (!opts.browserNotifs) return;
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function renderNotificationsList() {
+  const listEl = $('notifList');
+  const badgeEl = $('notifBadge');
+  if (!listEl || !badgeEl) return;
+
+  const seenTs = getNotifSeenTs();
+  const unreadCount = _notifItems.filter((n) => n.ts > seenTs).length;
+
+  if (unreadCount > 0) {
+    badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+    badgeEl.classList.remove('hidden');
+  } else {
+    badgeEl.classList.add('hidden');
+  }
+
+  if (!_notifItems.length) {
+    listEl.innerHTML = '<div class="notif-empty">Нема нови известувања.</div>';
+    return;
+  }
+
+  listEl.innerHTML = _notifItems
+    .slice(0, 20)
+    .map((n, idx) => {
+      const isUnread = n.ts > seenTs;
+      return `
+        <button type="button" class="notif-item ${isUnread ? 'is-unread' : ''}" data-notif-idx="${idx}">
+          <span class="notif-item-title">${escapeHtml(n.title)}</span>
+          <span class="notif-item-body">${escapeHtml(n.body)}</span>
+          <span class="notif-item-time">${escapeHtml(formatDate(n.createdAt))}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('[data-notif-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = _notifItems[Number(btn.dataset.notifIdx)];
+      if (!item) return;
+      setNotifSeenTs(Date.now());
+      renderNotificationsList();
+      const dd = $('notifDropdown');
+      if (dd) dd.classList.remove('is-open');
+      if (item.type === 'message') {
+        navigateTo('messages', item.targetId || null);
+      } else if (item.type === 'comment') {
+        navigateTo('detail', item.targetId);
+      }
+    });
+  });
+}
+
+async function loadUserNotifications(announceNew = false) {
+  if (!state.configured || !state.user || typeof supabaseClient === 'undefined' || !supabaseClient) {
+    _notifItems = [];
+    renderNotificationsList();
+    return;
+  }
+
+  try {
+    const [msgRes, commRes] = await Promise.all([
+      supabaseClient
+        .from('messages')
+        .select('id, conversation_id, body, created_at, sender_id')
+        .neq('sender_id', state.user.id)
+        .order('created_at', { ascending: false })
+        .limit(12),
+      supabaseClient
+        .from('comments')
+        .select('id, listing_id, author_name, body, created_at, user_id, listing:listings!inner(id, title, user_id)')
+        .eq('listing.user_id', state.user.id)
+        .order('created_at', { ascending: false })
+        .limit(12)
+    ]);
+
+    const nextItems = [];
+    for (const m of msgRes.data || []) {
+      nextItems.push({
+        key: `msg-${m.id}`,
+        type: 'message',
+        targetId: m.conversation_id,
+        title: 'Нова порака',
+        body: m.body || 'Имате нова порака',
+        createdAt: m.created_at,
+        ts: new Date(m.created_at).getTime()
+      });
+    }
+    for (const c of commRes.data || []) {
+      if (c.user_id === state.user.id) continue;
+      nextItems.push({
+        key: `comm-${c.id}`,
+        type: 'comment',
+        targetId: c.listing_id,
+        title: `Нов коментар од ${c.author_name || 'Корисник'}`,
+        body: `${c.listing?.title ? c.listing.title + ': ' : ''}${c.body || ''}`,
+        createdAt: c.created_at,
+        ts: new Date(c.created_at).getTime()
+      });
+    }
+
+    nextItems.sort((a, b) => b.ts - a.ts);
+
+    if (announceNew && _knownNotifKeys.size > 0) {
+      const fresh = nextItems.filter((i) => !_knownNotifKeys.has(i.key));
+      if (fresh.length > 0) {
+        const newest = fresh[0];
+        showToast(`${newest.title}: ${newest.body}`, 'success');
+        triggerPulse($('notifBellBtn'));
+        fireBrowserNotification(newest.title, newest.body);
+      }
+    }
+
+    _knownNotifKeys = new Set(nextItems.map((i) => i.key));
+    _notifItems = nextItems;
+    renderNotificationsList();
+  } catch {
+    // ignore background fetch errors
+  }
+}
+
+function subscribeUserNotificationsRealtime() {
+  if (!state.configured || !state.user || !supabaseClient || _notifChannel) return;
+  try {
+    _notifChannel = supabaseClient
+      .channel(`kp-notifs-${state.user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
+        if (payload.new && payload.new.sender_id !== state.user.id) {
+          loadUserNotifications(true);
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comments' }, (payload) => {
+        if (payload.new && payload.new.user_id !== state.user.id) {
+          loadUserNotifications(true);
+        }
+      })
+      .subscribe();
+  } catch {
+    // polling fallback remains active
+  }
+}
+
+function initNotifications() {
+  const dropdown = $('notifDropdown');
+  const bellBtn = $('notifBellBtn');
+  const markAllBtn = $('notifMarkAllReadBtn');
+
+  if (!dropdown || !bellBtn) return;
+
+  bellBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = !dropdown.classList.contains('is-open');
+    dropdown.classList.toggle('is-open', isOpen);
+    bellBtn.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) {
+      loadUserNotifications(false);
+    }
+  });
+
+  if (markAllBtn) {
+    markAllBtn.addEventListener('click', () => {
+      setNotifSeenTs(Date.now());
+      renderNotificationsList();
+      triggerPulse(bellBtn);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (dropdown.classList.contains('is-open') && !dropdown.contains(e.target)) {
+      dropdown.classList.remove('is-open');
+      bellBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dropdown.classList.contains('is-open')) {
+      dropdown.classList.remove('is-open');
+      bellBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  subscribeUserNotificationsRealtime();
+  setInterval(() => {
+    if (state.user && state.configured) {
+      loadUserNotifications(true);
+    }
+  }, 15000);
 }

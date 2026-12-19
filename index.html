@@ -39,6 +39,7 @@
 
       <nav class="nav-actions" aria-label="Главна навигација">
         <button type="button" class="nav-link" data-nav="browse" id="navBrowse">Огласи</button>
+        <button type="button" class="nav-link" id="openHelpBtn">Помош</button>
         <button type="button" class="nav-link hidden" data-nav="saved" id="navSaved">Зачувани</button>
         <button type="button" class="nav-link" data-nav="messages" id="navMessages">
           Пораки
@@ -46,6 +47,29 @@
         </button>
         <button type="button" class="nav-link hidden" data-nav="my-listings" id="navMyListings">Мои огласи</button>
         <button type="button" class="btn btn-primary btn-sm" data-nav="publish" id="navPublish">+ Објави оглас</button>
+        <div class="notif-dropdown hidden" id="notifDropdown">
+          <button
+            type="button"
+            class="icon-btn notif-trigger"
+            id="notifBellBtn"
+            aria-expanded="false"
+            aria-controls="notifPanel"
+            aria-label="Известувања"
+            title="Известувања"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="badge notif-badge hidden" id="notifBadge">0</span>
+          </button>
+          <div class="notif-panel" id="notifPanel" role="region" aria-label="Известувања">
+            <div class="notif-panel-head">
+              <strong>Известувања</strong>
+              <button type="button" class="inline-link-btn" id="notifMarkAllReadBtn" style="font-size:0.76rem;">Означи прочитано</button>
+            </div>
+            <div class="notif-list" id="notifList">
+              <div class="notif-empty">Нема нови известувања.</div>
+            </div>
+          </div>
+        </div>
         <div class="options-dropdown" id="optionsDropdown">
           <button
             type="button"
@@ -161,6 +185,30 @@
                 <span class="options-row-text">
                   <strong>Поголем текст</strong>
                   <small>Полесно читање на детали</small>
+                </span>
+                <span class="options-switch" aria-hidden="true"><span class="options-switch-thumb"></span></span>
+              </button>
+
+              <!-- Simple Mode Toggle (for older / non-technical users) -->
+              <button type="button" class="options-row" id="optSimpleModeBtn" role="switch" aria-checked="false">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="14" x2="13" y2="14"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Едноставен приказ</strong>
+                  <small>Само слика, цена и телефон</small>
+                </span>
+                <span class="options-switch" aria-hidden="true"><span class="options-switch-thumb"></span></span>
+              </button>
+
+              <!-- Browser Push Notifications Toggle -->
+              <button type="button" class="options-row" id="optBrowserNotifsBtn" role="switch" aria-checked="false">
+                <span class="options-icon-box" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </span>
+                <span class="options-row-text">
+                  <strong>Звук и десктоп известувања</strong>
+                  <small>За нови пораки и коментари</small>
                 </span>
                 <span class="options-switch" aria-hidden="true"><span class="options-switch-thumb"></span></span>
               </button>
@@ -415,6 +463,19 @@
             </div>
           </div>
 
+          <div class="form-section premium-promo-box">
+            <div class="premium-promo-head">
+              <div>
+                <h2>Премиум оглас <span class="premium-badge-inline">100 ден.</span></h2>
+                <p class="section-hint" style="margin:0;">Твојот оглас ќе излегува <strong>прв во сите огласи</strong> и ќе има златна рамка со сјај за поголема видливост.</p>
+              </div>
+            </div>
+            <label class="consent-check-row" for="itemIsPremium" style="margin-top:8px;">
+              <input type="checkbox" id="itemIsPremium" />
+              <span><strong>Активирај Премиум промоција (100 денари)</strong></span>
+            </label>
+          </div>
+
           <div class="quiet-notice">
             Купи-Продај не поддржува онлајн плаќања и не наплаќа провизија. Секое плаќање се врши директно при средба.
           </div>
@@ -627,6 +688,76 @@
 
   <div id="offlineBanner" class="offline-banner hidden" role="status">Нема интернет врска — прикажани се локалните податоци.</div>
   <button type="button" id="scrollTopBtn" class="scroll-top-btn hidden" aria-label="Најгоре" title="Најгоре">↑</button>
+
+  <!-- PREMIUM PAYMENT MODAL -->
+  <div class="modal-backdrop hidden" id="premiumPayModal" role="dialog" aria-modal="true" aria-labelledby="premiumPayTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="premiumPayTitle">Активирај Премиум оглас</h2>
+        <button type="button" class="icon-btn" id="closePremiumPayBtn" aria-label="Затвори">✕</button>
+      </div>
+      <div class="premium-modal-summary">
+        <div>Цена за промоција: <strong>100 денари</strong></div>
+        <div class="comment-date">Огласот ќе се прикажува прв на листата со златна рамка и сјај.</div>
+      </div>
+      <form id="premiumPayForm" class="auth-form" style="margin-top:12px;">
+        <div class="field">
+          <label for="premCardNumber">Број на картичка *</label>
+          <input type="text" id="premCardNumber" inputmode="numeric" maxlength="19" required placeholder="4111 •••• •••• 1111" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="premCardExpiry">Важи до *</label>
+            <input type="text" id="premCardExpiry" maxlength="5" required placeholder="MM/YY" />
+          </div>
+          <div class="field">
+            <label for="premCardCvc">CVC *</label>
+            <input type="text" id="premCardCvc" inputmode="numeric" maxlength="4" required placeholder="123" />
+          </div>
+        </div>
+        <div class="confirm-actions" style="margin-top:6px;">
+          <button type="button" class="btn btn-outline" id="cancelPremiumPayBtn">Откажи</button>
+          <button type="submit" class="btn btn-premium" id="confirmPremiumPayBtn">Плати 100 ден.</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- HELP GUIDE MODAL -->
+  <div class="modal-backdrop hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="helpModalTitle">Како да купам или продадам?</h2>
+        <button type="button" class="icon-btn" id="closeHelpBtn" aria-label="Затвори помош">✕</button>
+      </div>
+      <div class="help-steps">
+        <div class="help-step">
+          <span class="help-step-num">1</span>
+          <div>
+            <strong>Најди што ти треба</strong>
+            <p>Напиши во полето горе (на пример „кола“ или „телефон“) и притисни <strong>Барај</strong>.</p>
+          </div>
+        </div>
+        <div class="help-step">
+          <span class="help-step-num">2</span>
+          <div>
+            <strong>Јави се или пиши порака</strong>
+            <p>Отвори го огласот и притисни го големото зелено копче <strong>Јави се</strong> за да зборуваш со продавачот.</p>
+          </div>
+        </div>
+        <div class="help-step">
+          <span class="help-step-num">3</span>
+          <div>
+            <strong>Видете се во живо</strong>
+            <p>Договорете средба на јавно место, провери го предметот и плати на рака.</p>
+          </div>
+        </div>
+      </div>
+      <div class="confirm-actions" style="margin-top:14px;">
+        <button type="button" class="btn btn-primary btn-block" id="helpOkBtn">Разбрав</button>
+      </div>
+    </div>
+  </div>
 
   <!-- LEGAL & POLICY MODAL -->
   <div class="modal-backdrop hidden" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
