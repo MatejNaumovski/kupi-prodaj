@@ -37,7 +37,13 @@ const ICONS = {
   comment: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
   phone: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
   share: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
-  flag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`
+  flag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
+  eye: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  thumb: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
+  search: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+  compare: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+  print: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+  copy: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`
 };
 
 let supabaseClient = null;
@@ -791,7 +797,7 @@ function renderListingsGrid() {
             ${mediaHtml}
             ${item.status === 'sold' ? '<span class="card-badge-sold">ПРОДАДЕНО</span>' : ''}
             ${isFresh && item.status !== 'sold' ? '<span class="card-fresh-badge">НОВО ДЕНЕС</span>' : ''}
-            ${hasDrop ? '<span class="card-drop-badge">↓ НАМАЛЕНА ЦЕНА</span>' : ''}
+            ${hasDrop ? '<span class="card-drop-badge">НАМАЛЕНА ЦЕНА</span>' : ''}
             <button type="button" class="fav-btn ${item.is_favorited ? 'saved' : ''}" data-fav-id="${item.id}" aria-label="Зачувај оглас" title="Зачувај">
               ${ICONS.heart(item.is_favorited)}
             </button>
@@ -810,16 +816,16 @@ function renderListingsGrid() {
             <div class="card-footer">
               <span>${escapeHtml(formatDate(item.created_at))}</span>
               <span class="card-stats-inline">
-                <span title="Прегледи">👁 ${viewsCount}</span>
-                <span title="Коментари">${ICONS.comment} ${Number(item.comment_count || 0)}</span>
+                <span title="Прегледи" style="display:inline-flex;align-items:center;gap:4px;">${ICONS.eye} ${viewsCount}</span>
+                <span title="Коментари" style="display:inline-flex;align-items:center;gap:4px;">${ICONS.comment} ${Number(item.comment_count || 0)}</span>
               </span>
             </div>
             <div class="card-quick-actions">
               <button type="button" class="card-mini-btn ${likeData.liked ? 'is-liked' : ''}" data-like-id="${item.id}" title="Ми се допаѓа">
-                👍 <span>${likeData.count}</span>
+                ${ICONS.thumb} <span>${likeData.count}</span>
               </button>
-              <button type="button" class="card-mini-btn" data-quickview-id="${item.id}" title="Брз преглед">🔍</button>
-              <button type="button" class="card-mini-btn ${isCompared ? 'is-compared' : ''}" data-compare-id="${item.id}" title="Спореди">⚖️</button>
+              <button type="button" class="card-mini-btn" data-quickview-id="${item.id}" title="Брз преглед">${ICONS.search}</button>
+              <button type="button" class="card-mini-btn ${isCompared ? 'is-compared' : ''}" data-compare-id="${item.id}" title="Спореди">${ICONS.compare}</button>
               <button type="button" class="card-mini-btn" data-hide-id="${item.id}" title="Сокриј оглас">✕</button>
             </div>
           </div>
@@ -1047,13 +1053,13 @@ function renderListingDetail() {
             } · ${item.negotiable ? 'Цената е по договор' : 'Фиксна цена'}
           </div>
           <div class="detail-extra-box">
-            <div>👁 Прегледи: <strong id="detailViewsCount">${getListingViewCount(item.id, item.views || 0)}</strong> · 👍 Допаѓања: <strong id="detailLikesCount">${getListingLikeState(item.id, item.likes || 0).count}</strong></div>
-            <div>💳 Ориентациона рата (12м): <strong>${Math.round(toMkd(item.price, item.currency) / 12).toLocaleString('mk-MK')} ден./мес.</strong></div>
-            <div>📍 Безбедна средба (${escapeHtml(item.city)}): <strong>${escapeHtml(getMeetupSpot(item.city))}</strong></div>
+            <div>Прегледи: <strong id="detailViewsCount">${getListingViewCount(item.id, item.views || 0)}</strong> · Допаѓања: <strong id="detailLikesCount">${getListingLikeState(item.id, item.likes || 0).count}</strong></div>
+            <div>Ориентациона рата (12м): <strong>${Math.round(toMkd(item.price, item.currency) / 12).toLocaleString('mk-MK')} ден./мес.</strong></div>
+            <div>Безбедна средба (${escapeHtml(item.city)}): <strong>${escapeHtml(getMeetupSpot(item.city))}</strong></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-              <button type="button" class="card-mini-btn ${getListingLikeState(item.id, item.likes || 0).liked ? 'is-liked' : ''}" id="detailLikeBtn">👍 Ми се допаѓа</button>
-              <button type="button" class="card-mini-btn" id="detailPrintBtn">🖨️ Печати</button>
-              <button type="button" class="card-mini-btn" id="detailCopySummaryBtn">📋 Копирај опис</button>
+              <button type="button" class="card-mini-btn ${getListingLikeState(item.id, item.likes || 0).liked ? 'is-liked' : ''}" id="detailLikeBtn">${ICONS.thumb} Ми се допаѓа</button>
+              <button type="button" class="card-mini-btn" id="detailPrintBtn">${ICONS.print} Печати</button>
+              <button type="button" class="card-mini-btn" id="detailCopySummaryBtn">${ICONS.copy} Копирај опис</button>
             </div>
             <input type="text" class="detail-note-input" id="detailPersonalNote" placeholder="Лична белешка за овој оглас (само за вас)..." value="${escapeHtml(getListingNote(item.id))}" />
           </div>
@@ -2432,7 +2438,7 @@ function toggleListingLike(id) {
     const span = btn.querySelector('span');
     if (span) span.textContent = nextState.count;
   }
-  showToast(nextState.liked ? 'Ви се допадна огласот 👍' : 'Отстрането допаѓање.', nextState.liked ? 'success' : 'default');
+  showToast(nextState.liked ? 'Ви се допадна огласот.' : 'Отстрането допаѓање.', nextState.liked ? 'success' : 'default');
   return nextState;
 }
 
