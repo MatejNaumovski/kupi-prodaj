@@ -250,6 +250,12 @@ function renderAuthSlot() {
   if (typeof syncOptionsProfileUI === 'function') {
     syncOptionsProfileUI(typeof loadStoredOptions === 'function' ? loadStoredOptions() : {});
   }
+  const triggerLabel = document.querySelector('#optionsTrigger .options-trigger-label');
+  if (triggerLabel) {
+    triggerLabel.innerHTML = state.isFounder
+      ? `Опции <span class="founder-badge" style="margin-left:4px;">${escapeHtml(state.founderBadge || 'Основач')}</span>`
+      : 'Опции';
+  }
   updateUnreadBadge(state.unreadMessages);
 }
 
@@ -274,10 +280,11 @@ function saveLocalFavorites(set) {
 }
 
 const PROHIBITED_PATTERNS = [
-  /\b(porn|porno|xxx|nsfw|hentai|nude|nudes|naked|onlyfans|escort|sexwork|camgirl|blowjob|anal|milf|bdsm|fetish)\b/i,
+  /\b(porn|porno|xxx|nsfw|hentai|nude|nudes|naked|onlyfans|escort|sexwork|camgirl|blowjob|anal|milf|bdsm|fetish|cock|dick|pussy|boobs|tits|cum)\b/i,
   /\b(gore|beheading|snuff|necrophilia|bestiality|zoophilia|cp|csam|pedophil|rape|suicide|selfharm|self-harm)\b/i,
   /\b(p0rn|pr0n|s3x|n5fw|g0re)\b/i,
-  /(порно|порнографија|сексуалн|ескорт|проституц|голотија|насилств|обезглав|самоубиств)/i
+  /\b(kur|kuroj|kurac|kure|cicki|cicka|picka|pichka|ebanje|kurva|drolja|sise|penis|vagina)\b/i,
+  /(порно|порнографија|сексуалн|ескорт|проституц|голотија|насилств|обезглав|самоубиств|курој|цицки|пичка|ебење|курва|клање)/i
 ];
 
 function containsProhibitedContent(...fields) {
@@ -910,6 +917,7 @@ function renderListingsGrid() {
               <button type="button" class="card-mini-btn" data-quickview-id="${item.id}" title="Брз преглед">${ICONS.search}</button>
               <button type="button" class="card-mini-btn ${isCompared ? 'is-compared' : ''}" data-compare-id="${item.id}" title="Спореди">${ICONS.compare}</button>
               <button type="button" class="card-mini-btn" data-hide-id="${item.id}" title="Сокриј оглас">✕</button>
+              ${state.isFounder ? `<button type="button" class="card-mini-btn" style="color:var(--danger);border-color:var(--danger);" data-founder-del-id="${item.id}" title="Избриши оглас (Основач)">Избриши</button>` : ''}
             </div>
           </div>
         </article>
@@ -963,6 +971,13 @@ function renderListingsGrid() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       hideListing(Number(btn.dataset.hideId));
+    });
+  });
+
+  grid.querySelectorAll('[data-founder-del-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      founderDeleteListing(Number(btn.dataset.founderDelId));
     });
   });
 
@@ -1544,6 +1559,88 @@ function randomHex(bytes = 6) {
   return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+let _nsfwModelPromise = null;
+
+function loadExternalScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Script load failed'));
+    document.head.appendChild(s);
+  });
+}
+
+async function getNsfwModel() {
+  if (!_nsfwModelPromise) {
+    _nsfwModelPromise = (async () => {
+      await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+      await loadExternalScriptOnce('https://cdn.jsdelivr.net/npm/nsfwjs@4.1.0/dist/nsfwjs.min.js');
+      if (window.nsfwjs) {
+        return await window.nsfwjs.load();
+      }
+      return null;
+    })();
+  }
+  return _nsfwModelPromise;
+}
+
+async function checkImageSafety(file) {
+  if (containsProhibitedContent(file.name)) {
+    return { safe: false, reason: 'Недозволено име на датотека (NSFW/порно/насилство).' };
+  }
+  const objUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Invalid image'));
+      el.src = objUrl;
+    });
+
+    try {
+      const model = await getNsfwModel();
+      if (model) {
+        const predictions = await model.classify(img);
+        const scores = {};
+        for (const p of predictions) {
+          scores[p.className] = p.probability;
+        }
+        const porn = scores.Porn || 0;
+        const hentai = scores.Hentai || 0;
+        const sexy = scores.Sexy || 0;
+        if (porn >= 0.30 || hentai >= 0.30 || sexy >= 0.65 || (porn + sexy) >= 0.62) {
+          return {
+            safe: false,
+            reason: 'Сликата е блокирана: детектирана е несоодветна NSFW или порнографска содржина.'
+          };
+        }
+      }
+    } catch {
+      // Fallback pixel heuristic if offline / model unavailable
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 64, 64);
+      const data = ctx.getImageData(0, 0, 64, 64).data;
+      let bloodPixels = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r > 140 && g < 55 && b < 55) bloodPixels++;
+      }
+      if (bloodPixels / (64 * 64) > 0.45) {
+        return { safe: false, reason: 'Сликата е блокирана поради прекумерна крвава/gore содржина.' };
+      }
+    }
+    return { safe: true };
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
 async function uploadSelectedFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length || !state.user) return;
@@ -1576,6 +1673,13 @@ async function uploadSelectedFiles(fileList) {
         showToast(`Сликата ${file.name} надминува 5 MB.`, 'error');
         continue;
       }
+      $('selectImageBtn').textContent = 'Се проверува сликата...';
+      const safety = await checkImageSafety(file);
+      if (!safety.safe) {
+        showToast(safety.reason, 'error');
+        continue;
+      }
+      $('selectImageBtn').textContent = 'Се прикачува...';
       const filePath = `${state.user.id}/${Date.now()}-${randomHex()}.${ext}`;
       const { error } = await supabaseClient.storage
         .from('listing-images')
