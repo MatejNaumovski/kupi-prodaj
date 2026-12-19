@@ -11,7 +11,13 @@
   <header class="navbar">
     <div class="container navbar-inner">
       <a href="#/" class="brand" id="brandLink" aria-label="Купи-Продај почетна">
-        <span class="brand-mark" aria-hidden="true">КП</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="brand-logo-svg" width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M9 12.5H20.5M20.5 12.5L17 9M20.5 12.5L17 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M23 19.5H11.5M11.5 19.5L15 16M11.5 19.5L15 23" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.78"/>
+          </svg>
+        </span>
         <span class="brand-text">
           <strong>Купи-Продај</strong>
           <small>Македонски огласник</small>
@@ -167,20 +173,12 @@
             </select>
           </div>
           <div class="filter-group">
-            <label for="filterCurrency">Валута</label>
-            <select id="filterCurrency">
-              <option value="">Сите</option>
-              <option value="EUR">ЕУР (€)</option>
-              <option value="MKD">МКД (ден.)</option>
-            </select>
+            <label for="filterMinPrice">Цена од (МКД)</label>
+            <input type="number" id="filterMinPrice" min="0" placeholder="0 ден." />
           </div>
           <div class="filter-group">
-            <label for="filterMinPrice">Цена од</label>
-            <input type="number" id="filterMinPrice" min="0" placeholder="0" />
-          </div>
-          <div class="filter-group">
-            <label for="filterMaxPrice">Цена до</label>
-            <input type="number" id="filterMaxPrice" min="0" placeholder="Макс." />
+            <label for="filterMaxPrice">Цена до (МКД)</label>
+            <input type="number" id="filterMaxPrice" min="0" placeholder="Макс. ден." />
           </div>
           <div class="filter-group">
             <label for="filterSort">Подреди</label>
@@ -197,6 +195,18 @@
         </div>
 
         <div id="activeFilterBanner" class="active-filter-banner hidden"></div>
+
+        <!-- Smart Feature Strip: Saved Searches, Negotiable Chip, Compare, Surprise Me, Export -->
+        <div class="feature-strip" id="featureStrip">
+          <button type="button" class="feature-chip" id="toggleNegotiableChip" aria-pressed="false">🤝 Само по договор</button>
+          <button type="button" class="feature-chip" id="saveSearchBtn">🔖 Зачувај пребарување</button>
+          <button type="button" class="feature-chip" id="surpriseListingBtn">🎲 Случаен оглас</button>
+          <button type="button" class="feature-chip hidden" id="openCompareBtn">⚖️ Спореди (<span id="compareCount">0</span>)</button>
+          <button type="button" class="feature-chip hidden" id="exportSavedBtn">⬇️ Извези зачувани</button>
+          <div class="saved-searches-list" id="savedSearchesList"></div>
+        </div>
+
+        <div id="recentlyViewedStrip" class="recent-strip hidden"></div>
 
         <div class="results-toolbar">
           <span id="resultsCount" class="results-count">Се вчитуваат огласите...</span>
@@ -513,6 +523,31 @@
     <button type="button" class="lightbox-close" id="closeLightboxBtn" aria-label="Затвори слика">✕</button>
     <img id="lightboxImg" src="" alt="Зголемена слика" />
   </div>
+
+  <!-- COMPARE MODAL -->
+  <div class="modal-backdrop hidden" id="compareModal" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="compareTitle">Споредба на огласи</h2>
+        <button type="button" class="icon-btn" id="closeCompareBtn" aria-label="Затвори">✕</button>
+      </div>
+      <div id="compareBody" class="compare-grid"></div>
+    </div>
+  </div>
+
+  <!-- QUICK VIEW MODAL -->
+  <div class="modal-backdrop hidden" id="quickViewModal" role="dialog" aria-modal="true" aria-labelledby="quickViewTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="quickViewTitle">Брз преглед</h2>
+        <button type="button" class="icon-btn" id="closeQuickViewBtn" aria-label="Затвори">✕</button>
+      </div>
+      <div id="quickViewBody"></div>
+    </div>
+  </div>
+
+  <div id="offlineBanner" class="offline-banner hidden" role="status">Нема интернет врска — прикажани се локалните податоци.</div>
+  <button type="button" id="scrollTopBtn" class="scroll-top-btn hidden" aria-label="Најгоре" title="Најгоре">↑</button>
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 

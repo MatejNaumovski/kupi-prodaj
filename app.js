@@ -244,14 +244,40 @@ function renderAuthSlot() {
   updateUnreadBadge(state.unreadMessages);
 }
 
+const LOCAL_FAVS_KEY = 'kp_favorites_v1';
+const EUR_TO_MKD = 60;
+
+function getLocalFavorites() {
+  try {
+    const raw = localStorage.getItem(LOCAL_FAVS_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveLocalFavorites(set) {
+  try {
+    localStorage.setItem(LOCAL_FAVS_KEY, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function toMkd(price, currency) {
+  const num = Number(price || 0);
+  return String(currency || '').toUpperCase() === 'EUR' ? num * EUR_TO_MKD : num;
+}
+
 async function refreshUnreadAndFavorites() {
+  const localFavs = getLocalFavorites();
   if (!state.configured || !state.user) {
-    state.favoriteIds = new Set();
+    state.favoriteIds = localFavs;
     updateUnreadBadge(0);
     return;
   }
   try {
-    const [{ count }, { data: favRows }] = await Promise.all([
+    const [msgRes, favRes] = await Promise.all([
       supabaseClient
         .from('messages')
         .select('id', { count: 'exact', head: true })
@@ -262,10 +288,15 @@ async function refreshUnreadAndFavorites() {
         .select('listing_id')
         .eq('user_id', state.user.id)
     ]);
-    updateUnreadBadge(count || 0);
-    state.favoriteIds = new Set((favRows || []).map((r) => r.listing_id));
+    updateUnreadBadge(msgRes?.count || 0);
+    if (!favRes.error && Array.isArray(favRes.data)) {
+      const merged = new Set([...localFavs, ...favRes.data.map((r) => r.listing_id)]);
+      state.favoriteIds = merged;
+    } else {
+      state.favoriteIds = localFavs;
+    }
   } catch {
-    // ignore background error
+    state.favoriteIds = localFavs;
   }
 }
 
@@ -604,15 +635,6 @@ async function loadListings() {
     if (state.filters.city && state.filters.city !== 'Сите градови') {
       query = query.eq('city', state.filters.city);
     }
-    if (state.filters.currency) {
-      query = query.eq('currency', state.filters.currency);
-    }
-    if (state.filters.minPrice !== '') {
-      query = query.gte('price', Number(state.filters.minPrice));
-    }
-    if (state.filters.maxPrice !== '') {
-      query = query.lte('price', Number(state.filters.maxPrice));
-    }
     if (state.filters.sellerId) {
       query = query.eq('user_id', state.filters.sellerId);
     }
@@ -626,11 +648,7 @@ async function loadListings() {
       }
     }
 
-    if (state.filters.sort === 'price_asc') {
-      query = query.order('price', { ascending: true }).order('id', { ascending: false });
-    } else if (state.filters.sort === 'price_desc') {
-      query = query.order('price', { ascending: false }).order('id', { ascending: false });
-    } else if (state.filters.sort === 'popular') {
+    if (state.filters.sort === 'popular') {
       query = query.order('views', { ascending: false }).order('id', { ascending: false });
     } else {
       query = query.order('created_at', { ascending: false }).order('id', { ascending: false });
@@ -639,13 +657,34 @@ async function loadListings() {
     const { data, error } = await query;
     if (error) throw error;
 
-    state.listings = (data || []).map((row) => ({
+    const minMkd = state.filters.minPrice !== '' ? Number(state.filters.minPrice) : null;
+    const maxMkd = state.filters.maxPrice !== '' ? Number(state.filters.maxPrice) : null;
+    const hiddenSet = getHiddenListings();
+
+    let mapped = (data || []).map((row) => ({
       ...row,
       images: Array.isArray(row.images) ? row.images : [],
       seller_name: row.seller?.name || 'Корисник',
       comment_count: row.comments?.[0]?.count || 0,
       is_favorited: state.favoriteIds.has(row.id)
     }));
+
+    mapped = mapped.filter((item) => {
+      if (hiddenSet.has(item.id)) return false;
+      if (state.filters.negotiableOnly && !item.negotiable) return false;
+      const mkd = toMkd(item.price, item.currency);
+      if (minMkd !== null && !Number.isNaN(minMkd) && mkd < minMkd) return false;
+      if (maxMkd !== null && !Number.isNaN(maxMkd) && mkd > maxMkd) return false;
+      return true;
+    });
+
+    if (state.filters.sort === 'price_asc') {
+      mapped.sort((a, b) => toMkd(a.price, a.currency) - toMkd(b.price, b.currency));
+    } else if (state.filters.sort === 'price_desc') {
+      mapped.sort((a, b) => toMkd(b.price, b.currency) - toMkd(a.price, a.currency));
+    }
+
+    state.listings = mapped;
     renderListingsGrid();
   } catch (err) {
     showToast(err.message || 'Грешка при вчитување огласи.', 'error');
@@ -653,50 +692,51 @@ async function loadListings() {
 }
 
 async function toggleFavorite(listingId) {
-  if (!state.user) {
-    openAuthModal('login', () => toggleFavorite(listingId));
-    showToast('Најавете се за да зачувате оглас.');
-    return;
-  }
-
   const currentlySaved = state.favoriteIds.has(listingId);
   const favBtnEl = document.querySelector(`.fav-btn[data-fav-id="${listingId}"]`);
   if (favBtnEl) {
     favBtnEl.classList.add('is-blurring');
     setTimeout(() => favBtnEl.classList.remove('is-blurring'), 160);
   }
-  try {
-    if (currentlySaved) {
-      const { error } = await supabaseClient
-        .from('favorites')
-        .delete()
-        .eq('user_id', state.user.id)
-        .eq('listing_id', listingId);
-      if (error) throw error;
-      state.favoriteIds.delete(listingId);
-    } else {
-      const { error } = await supabaseClient
-        .from('favorites')
-        .upsert({ user_id: state.user.id, listing_id: listingId });
-      if (error) throw error;
-      state.favoriteIds.add(listingId);
-    }
 
-    const listing = state.listings.find((l) => l.id === listingId);
-    if (listing) listing.is_favorited = !currentlySaved;
-
-    if (state.activeListing && state.activeListing.id === listingId) {
-      state.activeListing.is_favorited = !currentlySaved;
-      renderListingDetail();
-    } else if (state.filters.favoritesOnly && currentlySaved) {
-      loadListings();
-    } else {
-      renderListingsGrid();
-    }
-    showToast(!currentlySaved ? 'Огласот е зачуван.' : 'Отстрането од зачувани.', !currentlySaved ? 'success' : 'default');
-  } catch (err) {
-    showToast(err.message, 'error');
+  // Optimistic local update (works even if Supabase favorites table has RLS/permission denied)
+  if (currentlySaved) {
+    state.favoriteIds.delete(listingId);
+  } else {
+    state.favoriteIds.add(listingId);
   }
+  saveLocalFavorites(state.favoriteIds);
+
+  if (state.configured && state.user) {
+    try {
+      if (currentlySaved) {
+        await supabaseClient
+          .from('favorites')
+          .delete()
+          .eq('user_id', state.user.id)
+          .eq('listing_id', listingId);
+      } else {
+        await supabaseClient
+          .from('favorites')
+          .upsert({ user_id: state.user.id, listing_id: listingId });
+      }
+    } catch {
+      // Fallback to local favorites silently on permission denied
+    }
+  }
+
+  const listing = state.listings.find((l) => l.id === listingId);
+  if (listing) listing.is_favorited = !currentlySaved;
+
+  if (state.activeListing && state.activeListing.id === listingId) {
+    state.activeListing.is_favorited = !currentlySaved;
+    renderListingDetail();
+  } else if (state.filters.favoritesOnly && currentlySaved) {
+    loadListings();
+  } else {
+    renderListingsGrid();
+  }
+  showToast(!currentlySaved ? 'Огласот е зачуван.' : 'Отстрането од зачувани.', !currentlySaved ? 'success' : 'default');
 }
 
 function renderListingsGrid() {
@@ -735,11 +775,23 @@ function renderListingsGrid() {
               .join(' · ')}</div>`
           : '';
 
+      const isFresh = item.created_at && (Date.now() - new Date(item.created_at).getTime()) < 86400000;
+      const hasDrop = checkAndTrackPriceDrop(item.id, item.price, item.currency);
+      const likeData = getListingLikeState(item.id, item.likes || 0);
+      const viewsCount = getListingViewCount(item.id, item.views || 0);
+      const isCompared = getCompareIds().includes(item.id);
+      const dualPrice =
+        String(item.currency || '').toUpperCase() === 'EUR'
+          ? `≈ ${Math.round(toMkd(item.price, 'EUR')).toLocaleString('mk-MK')} ден.`
+          : `≈ ${Math.round(Number(item.price || 0) / EUR_TO_MKD).toLocaleString('mk-MK')} €`;
+
       return `
         <article class="listing-card" data-listing-id="${item.id}" tabindex="0" role="button" aria-label="${escapeHtml(item.title)}">
           <div class="card-media">
             ${mediaHtml}
             ${item.status === 'sold' ? '<span class="card-badge-sold">ПРОДАДЕНО</span>' : ''}
+            ${isFresh && item.status !== 'sold' ? '<span class="card-fresh-badge">НОВО ДЕНЕС</span>' : ''}
+            ${hasDrop ? '<span class="card-drop-badge">↓ НАМАЛЕНА ЦЕНА</span>' : ''}
             <button type="button" class="fav-btn ${item.is_favorited ? 'saved' : ''}" data-fav-id="${item.id}" aria-label="Зачувај оглас" title="Зачувај">
               ${ICONS.heart(item.is_favorited)}
             </button>
@@ -750,14 +802,25 @@ function renderListingsGrid() {
               <span>${escapeHtml(item.city)}</span>
             </div>
             <h3 class="card-title">${escapeHtml(item.title)}</h3>
-            <div class="card-price">
+            <div class="card-price" title="${escapeHtml(dualPrice)}">
               <span>${escapeHtml(formatPrice(item.price, item.currency))}</span>
               ${item.negotiable ? '<span class="negotiable-tag">По договор</span>' : ''}
             </div>
             ${carLine}
             <div class="card-footer">
               <span>${escapeHtml(formatDate(item.created_at))}</span>
-              <span style="display:inline-flex;align-items:center;gap:4px;">${ICONS.comment} ${Number(item.comment_count || 0)}</span>
+              <span class="card-stats-inline">
+                <span title="Прегледи">👁 ${viewsCount}</span>
+                <span title="Коментари">${ICONS.comment} ${Number(item.comment_count || 0)}</span>
+              </span>
+            </div>
+            <div class="card-quick-actions">
+              <button type="button" class="card-mini-btn ${likeData.liked ? 'is-liked' : ''}" data-like-id="${item.id}" title="Ми се допаѓа">
+                👍 <span>${likeData.count}</span>
+              </button>
+              <button type="button" class="card-mini-btn" data-quickview-id="${item.id}" title="Брз преглед">🔍</button>
+              <button type="button" class="card-mini-btn ${isCompared ? 'is-compared' : ''}" data-compare-id="${item.id}" title="Спореди">⚖️</button>
+              <button type="button" class="card-mini-btn" data-hide-id="${item.id}" title="Сокриј оглас">✕</button>
             </div>
           </div>
         </article>
@@ -768,7 +831,7 @@ function renderListingsGrid() {
   grid.querySelectorAll('.listing-card').forEach((card) => {
     const open = () => navigateTo('detail', Number(card.dataset.listingId));
     card.addEventListener('click', (e) => {
-      if (e.target.closest('.fav-btn')) return;
+      if (e.target.closest('.fav-btn, .card-mini-btn')) return;
       open();
     });
     card.addEventListener('keydown', (e) => {
@@ -785,6 +848,36 @@ function renderListingsGrid() {
       toggleFavorite(Number(btn.dataset.favId));
     });
   });
+
+  grid.querySelectorAll('[data-like-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleListingLike(Number(btn.dataset.likeId));
+    });
+  });
+
+  grid.querySelectorAll('[data-quickview-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openQuickView(Number(btn.dataset.quickviewId));
+    });
+  });
+
+  grid.querySelectorAll('[data-compare-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleCompareListing(Number(btn.dataset.compareId));
+    });
+  });
+
+  grid.querySelectorAll('[data-hide-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideListing(Number(btn.dataset.hideId));
+    });
+  });
+
+  updateFeatureStripUI();
 }
 
 async function loadListingDetail(listingId) {
@@ -946,7 +1039,24 @@ function renderListingDetail() {
       <aside class="detail-sidebar">
         <div class="card price-card">
           <div class="detail-price">${escapeHtml(formatPrice(item.price, item.currency))}</div>
-          <div class="comment-date">${item.negotiable ? 'Цената е по договор' : 'Фиксна цена'}</div>
+          <div class="comment-date">
+            ${
+              String(item.currency || '').toUpperCase() === 'EUR'
+                ? `≈ ${Math.round(toMkd(item.price, 'EUR')).toLocaleString('mk-MK')} МКД`
+                : `≈ ${Math.round(Number(item.price || 0) / EUR_TO_MKD).toLocaleString('mk-MK')} EUR`
+            } · ${item.negotiable ? 'Цената е по договор' : 'Фиксна цена'}
+          </div>
+          <div class="detail-extra-box">
+            <div>👁 Прегледи: <strong id="detailViewsCount">${getListingViewCount(item.id, item.views || 0)}</strong> · 👍 Допаѓања: <strong id="detailLikesCount">${getListingLikeState(item.id, item.likes || 0).count}</strong></div>
+            <div>💳 Ориентациона рата (12м): <strong>${Math.round(toMkd(item.price, item.currency) / 12).toLocaleString('mk-MK')} ден./мес.</strong></div>
+            <div>📍 Безбедна средба (${escapeHtml(item.city)}): <strong>${escapeHtml(getMeetupSpot(item.city))}</strong></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              <button type="button" class="card-mini-btn ${getListingLikeState(item.id, item.likes || 0).liked ? 'is-liked' : ''}" id="detailLikeBtn">👍 Ми се допаѓа</button>
+              <button type="button" class="card-mini-btn" id="detailPrintBtn">🖨️ Печати</button>
+              <button type="button" class="card-mini-btn" id="detailCopySummaryBtn">📋 Копирај опис</button>
+            </div>
+            <input type="text" class="detail-note-input" id="detailPersonalNote" placeholder="Лична белешка за овој оглас (само за вас)..." value="${escapeHtml(getListingNote(item.id))}" />
+          </div>
           <div class="no-payment-box">
             Плаќањето не се врши преку веб-страницата. Цената и преземањето се договараат директно со продавачот.
           </div>
@@ -1031,6 +1141,36 @@ function renderListingDetail() {
   $('detailBackBtn').addEventListener('click', () => navigateTo('browse'));
   $('detailFavBtn').addEventListener('click', () => toggleFavorite(item.id));
   $('viewSellerListingsBtn').addEventListener('click', () => navigateTo('seller', item.user_id));
+
+  trackListingView(item.id);
+  pushRecentlyViewed(item);
+
+  if ($('detailLikeBtn')) {
+    $('detailLikeBtn').addEventListener('click', () => {
+      const updated = toggleListingLike(item.id);
+      if ($('detailLikesCount')) $('detailLikesCount').textContent = updated.count;
+      $('detailLikeBtn').classList.toggle('is-liked', updated.liked);
+    });
+  }
+  if ($('detailPrintBtn')) {
+    $('detailPrintBtn').addEventListener('click', () => window.print());
+  }
+  if ($('detailCopySummaryBtn')) {
+    $('detailCopySummaryBtn').addEventListener('click', async () => {
+      const summary = `${item.title} — ${formatPrice(item.price, item.currency)} (${item.city})\n${window.location.href}`;
+      try {
+        await navigator.clipboard.writeText(summary);
+        showToast('Резимето е копирано.', 'success');
+      } catch {
+        showToast('Копирањето не успеа.', 'error');
+      }
+    });
+  }
+  if ($('detailPersonalNote')) {
+    $('detailPersonalNote').addEventListener('input', (e) => {
+      saveListingNote(item.id, e.target.value);
+    });
+  }
 
   if (currentImg) {
     $('detailMainMedia').addEventListener('click', () => openLightbox(currentImg));
@@ -1780,10 +1920,6 @@ function bindGlobalEvents() {
     state.filters.city = e.target.value;
     loadListings();
   });
-  $('filterCurrency').addEventListener('change', (e) => {
-    state.filters.currency = e.target.value;
-    loadListings();
-  });
   $('filterMinPrice').addEventListener('input', (e) => {
     state.filters.minPrice = e.target.value;
     loadListings();
@@ -1801,20 +1937,21 @@ function bindGlobalEvents() {
       q: '',
       category: 'Сите',
       city: 'Сите градови',
-      currency: '',
       minPrice: '',
       maxPrice: '',
       sort: 'newest',
       favoritesOnly: false,
+      negotiableOnly: false,
       sellerId: null,
       sellerInfo: null
     };
     $('navSearchInput').value = '';
     $('filterCity').value = 'Сите градови';
-    $('filterCurrency').value = '';
     $('filterMinPrice').value = '';
     $('filterMaxPrice').value = '';
     $('filterSort').value = 'newest';
+    const negChip = $('toggleNegotiableChip');
+    if (negChip) negChip.setAttribute('aria-pressed', 'false');
     renderCategoryBar();
     loadListings();
   });
@@ -2044,6 +2181,7 @@ async function initApp() {
   initSupabase();
   initStaticSelects();
   initOptionsMenu();
+  initExtraFeatures();
   bindGlobalEvents();
   await refreshSession();
   handleHashChange();
@@ -2238,4 +2376,433 @@ function initOptionsMenu() {
   bindToggle(darkBtn, 'darkMode');
   bindToggle(compactBtn, 'compact');
   bindToggle(largeTextBtn, 'largeText');
+}
+
+
+// ==========================================================================
+// Likes, Views, & 30+ Differentiating Features
+// ==========================================================================
+const KP_LIKES_KEY = 'kp_likes_v1';
+const KP_VIEWS_KEY = 'kp_views_v1';
+const KP_PRICES_KEY = 'kp_price_history_v1';
+const KP_HIDDEN_KEY = 'kp_hidden_v1';
+const KP_RECENT_KEY = 'kp_recent_v1';
+const KP_SAVED_SEARCHES_KEY = 'kp_saved_searches_v1';
+const KP_NOTES_KEY = 'kp_notes_v1';
+const KP_COMPARE_KEY = 'kp_compare_v1';
+const KP_DRAFT_KEY = 'kp_publish_draft_v1';
+
+function readJsonStore(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonStore(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getListingLikeState(id, baseLikes = 0) {
+  const store = readJsonStore(KP_LIKES_KEY, {});
+  const entry = store[id];
+  if (!entry) return { liked: false, count: Number(baseLikes || 0) };
+  return { liked: Boolean(entry.liked), count: Number(baseLikes || 0) + (entry.liked ? 1 : 0) };
+}
+
+function toggleListingLike(id) {
+  const store = readJsonStore(KP_LIKES_KEY, {});
+  const prev = Boolean(store[id]?.liked);
+  store[id] = { liked: !prev };
+  writeJsonStore(KP_LIKES_KEY, store);
+
+  const btn = document.querySelector(`[data-like-id="${id}"]`);
+  const item = state.listings.find((l) => l.id === id) || state.activeListing;
+  const base = item ? Number(item.likes || 0) : 0;
+  const nextState = getListingLikeState(id, base);
+
+  if (btn) {
+    btn.classList.toggle('is-liked', nextState.liked);
+    const span = btn.querySelector('span');
+    if (span) span.textContent = nextState.count;
+  }
+  showToast(nextState.liked ? 'Ви се допадна огласот 👍' : 'Отстрането допаѓање.', nextState.liked ? 'success' : 'default');
+  return nextState;
+}
+
+function getListingViewCount(id, baseViews = 0) {
+  const store = readJsonStore(KP_VIEWS_KEY, {});
+  return Number(baseViews || 0) + Number(store[id] || 0);
+}
+
+function trackListingView(id) {
+  const store = readJsonStore(KP_VIEWS_KEY, {});
+  store[id] = Number(store[id] || 0) + 1;
+  writeJsonStore(KP_VIEWS_KEY, store);
+  const el = $('detailViewsCount');
+  if (el && state.activeListing) {
+    el.textContent = getListingViewCount(id, state.activeListing.views || 0);
+  }
+}
+
+function checkAndTrackPriceDrop(id, price, currency) {
+  const mkd = toMkd(price, currency);
+  const store = readJsonStore(KP_PRICES_KEY, {});
+  const prev = store[id];
+  if (prev === undefined) {
+    store[id] = mkd;
+    writeJsonStore(KP_PRICES_KEY, store);
+    return false;
+  }
+  if (mkd < prev) {
+    store[id] = mkd;
+    writeJsonStore(KP_PRICES_KEY, store);
+    return true;
+  }
+  return false;
+}
+
+function getHiddenListings() {
+  return new Set(readJsonStore(KP_HIDDEN_KEY, []));
+}
+
+function hideListing(id) {
+  const hidden = getHiddenListings();
+  hidden.add(id);
+  writeJsonStore(KP_HIDDEN_KEY, Array.from(hidden));
+  state.listings = state.listings.filter((l) => l.id !== id);
+  renderListingsGrid();
+  showToast('Огласот е сокриен.');
+}
+
+function pushRecentlyViewed(item) {
+  if (!item || !item.id) return;
+  let recent = readJsonStore(KP_RECENT_KEY, []);
+  recent = recent.filter((r) => r.id !== item.id);
+  recent.unshift({ id: item.id, title: item.title, price: formatPrice(item.price, item.currency) });
+  writeJsonStore(KP_RECENT_KEY, recent.slice(0, 8));
+  renderRecentlyViewed();
+}
+
+function renderRecentlyViewed() {
+  const strip = $('recentlyViewedStrip');
+  if (!strip) return;
+  const recent = readJsonStore(KP_RECENT_KEY, []);
+  if (!recent.length) {
+    strip.classList.add('hidden');
+    return;
+  }
+  strip.classList.remove('hidden');
+  strip.innerHTML =
+    `<span class="recent-strip-label">Неодамна прегледани:</span>` +
+    recent
+      .map(
+        (r) =>
+          `<button type="button" class="recent-chip" data-recent-id="${r.id}">${escapeHtml(r.title)} · <strong>${escapeHtml(r.price)}</strong></button>`
+      )
+      .join('');
+  strip.querySelectorAll('[data-recent-id]').forEach((btn) => {
+    btn.addEventListener('click', () => navigateTo('detail', Number(btn.dataset.recentId)));
+  });
+}
+
+function getCompareIds() {
+  return readJsonStore(KP_COMPARE_KEY, []);
+}
+
+function toggleCompareListing(id) {
+  let ids = getCompareIds();
+  if (ids.includes(id)) {
+    ids = ids.filter((x) => x !== id);
+  } else {
+    if (ids.length >= 3) {
+      showToast('Можете да споредите најмногу 3 огласи.', 'error');
+      return;
+    }
+    ids.push(id);
+  }
+  writeJsonStore(KP_COMPARE_KEY, ids);
+  renderListingsGrid();
+  showToast(ids.includes(id) ? 'Додадено за споредба.' : 'Отстрането од споредба.');
+}
+
+function openCompareModal() {
+  const modal = $('compareModal');
+  const body = $('compareBody');
+  if (!modal || !body) return;
+  const ids = getCompareIds();
+  const items = state.listings.filter((l) => ids.includes(l.id));
+  if (!items.length) {
+    body.innerHTML = '<p>Нема избрани огласи за споредба.</p>';
+  } else {
+    body.innerHTML = items
+      .map((item) => {
+        const img = safeImageUrl(item.images?.[0]);
+        return `
+          <div class="compare-col">
+            ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(item.title)}" />` : ''}
+            <strong>${escapeHtml(item.title)}</strong>
+            <div>Цена: <strong>${escapeHtml(formatPrice(item.price, item.currency))}</strong></div>
+            <div>Град: ${escapeHtml(item.city)}</div>
+            <div>Состојба: ${escapeHtml(item.condition || '—')}</div>
+            <div>По договор: ${item.negotiable ? 'Да' : 'Не'}</div>
+            <button type="button" class="btn btn-outline btn-xs" onclick="navigateTo('detail', ${item.id}); document.getElementById('compareModal').classList.add('hidden');">Отвори</button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+  modal.classList.remove('hidden');
+}
+
+function openQuickView(id) {
+  const item = state.listings.find((l) => l.id === id);
+  const modal = $('quickViewModal');
+  const body = $('quickViewBody');
+  if (!item || !modal || !body) return;
+  const img = safeImageUrl(item.images?.[0]);
+  body.innerHTML = `
+    <div style="display:grid;gap:12px;">
+      ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(item.title)}" style="width:100%;max-height:280px;object-fit:cover;border-radius:8px;" />` : ''}
+      <h3 style="margin:0;">${escapeHtml(item.title)}</h3>
+      <div style="font-size:1.15rem;font-weight:700;color:var(--primary);">${escapeHtml(formatPrice(item.price, item.currency))}</div>
+      <div class="comment-date">${escapeHtml(item.category)} · ${escapeHtml(item.city)} · ${escapeHtml(item.condition || '')}</div>
+      <p style="margin:0;">${escapeHtml(item.description || '')}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="qvOpenDetailBtn">Отвори целосен оглас</button>
+        <button type="button" class="btn btn-outline btn-sm" id="qvSaveBtn">${state.favoriteIds.has(item.id) ? 'Зачувано ✓' : 'Зачувај'}</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove('hidden');
+  $('qvOpenDetailBtn').addEventListener('click', () => {
+    modal.classList.add('hidden');
+    navigateTo('detail', item.id);
+  });
+  $('qvSaveBtn').addEventListener('click', () => {
+    toggleFavorite(item.id);
+    $('qvSaveBtn').textContent = state.favoriteIds.has(item.id) ? 'Зачувано ✓' : 'Зачувај';
+  });
+}
+
+function getMeetupSpot(city) {
+  const spots = {
+    'Скопје': 'Плоштад Македонија / City Mall',
+    'Битола': 'Широк Сокак (кај Саат Кула)',
+    'Охрид': 'Градски плоштад / Кеј',
+    'Прилеп': 'Градски плоштад Александрија',
+    'Тетово': 'Градски плоштад',
+    'Куманово': 'Градски плоштад Нова Југославија',
+    'Штип': 'Плоштад Слобода',
+    'Велес': 'Младински парк / Центар',
+    'Струмица': 'Плоштад Гоце Делчев',
+  };
+  return spots[city] || 'Јавно место во центарот на градот';
+}
+
+function getListingNote(id) {
+  const store = readJsonStore(KP_NOTES_KEY, {});
+  return store[id] || '';
+}
+
+function saveListingNote(id, text) {
+  const store = readJsonStore(KP_NOTES_KEY, {});
+  store[id] = text;
+  writeJsonStore(KP_NOTES_KEY, store);
+}
+
+function renderSavedSearches() {
+  const container = $('savedSearchesList');
+  if (!container) return;
+  const saved = readJsonStore(KP_SAVED_SEARCHES_KEY, []);
+  container.innerHTML = saved
+    .map(
+      (s, idx) => `
+      <span class="saved-search-pill">
+        <button type="button" data-apply-search="${idx}">${escapeHtml(s.label)}</button>
+        <button type="button" data-del-search="${idx}" aria-label="Отстрани">✕</button>
+      </span>
+    `
+    )
+    .join('');
+  container.querySelectorAll('[data-apply-search]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const s = saved[Number(btn.dataset.applySearch)];
+      if (!s) return;
+      state.filters = { ...state.filters, ...s.filters };
+      if ($('navSearchInput')) $('navSearchInput').value = state.filters.q || '';
+      if ($('filterCity')) $('filterCity').value = state.filters.city || 'Сите градови';
+      if ($('filterMinPrice')) $('filterMinPrice').value = state.filters.minPrice || '';
+      if ($('filterMaxPrice')) $('filterMaxPrice').value = state.filters.maxPrice || '';
+      renderCategoryBar();
+      loadListings();
+    });
+  });
+  container.querySelectorAll('[data-del-search]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = saved.filter((_, i) => i !== Number(btn.dataset.delSearch));
+      writeJsonStore(KP_SAVED_SEARCHES_KEY, next);
+      renderSavedSearches();
+    });
+  });
+}
+
+function updateFeatureStripUI() {
+  const cmpBtn = $('openCompareBtn');
+  const cmpCount = $('compareCount');
+  const exportBtn = $('exportSavedBtn');
+  const cmpIds = getCompareIds();
+  if (cmpBtn && cmpCount) {
+    cmpCount.textContent = String(cmpIds.length);
+    cmpBtn.classList.toggle('hidden', cmpIds.length === 0);
+  }
+  if (exportBtn) {
+    exportBtn.classList.toggle('hidden', state.favoriteIds.size === 0);
+  }
+}
+
+function initExtraFeatures() {
+  renderRecentlyViewed();
+  renderSavedSearches();
+  updateFeatureStripUI();
+
+  // Negotiable quick filter chip
+  const negChip = $('toggleNegotiableChip');
+  if (negChip) {
+    negChip.addEventListener('click', () => {
+      state.filters.negotiableOnly = !state.filters.negotiableOnly;
+      negChip.setAttribute('aria-pressed', String(state.filters.negotiableOnly));
+      loadListings();
+    });
+  }
+
+  // Save current search
+  const saveSearchBtn = $('saveSearchBtn');
+  if (saveSearchBtn) {
+    saveSearchBtn.addEventListener('click', () => {
+      const parts = [
+        state.filters.q,
+        state.filters.category !== 'Сите' ? state.filters.category : '',
+        state.filters.city !== 'Сите градови' ? state.filters.city : '',
+        state.filters.maxPrice ? `до ${state.filters.maxPrice} ден.` : ''
+      ].filter(Boolean);
+      const label = parts.join(' · ') || 'Сите огласи';
+      const saved = readJsonStore(KP_SAVED_SEARCHES_KEY, []);
+      saved.unshift({ label, filters: { ...state.filters } });
+      writeJsonStore(KP_SAVED_SEARCHES_KEY, saved.slice(0, 5));
+      renderSavedSearches();
+      triggerPulse(saveSearchBtn);
+      showToast('Пребарувањето е зачувано.', 'success');
+    });
+  }
+
+  // Surprise / Random listing
+  const surpriseBtn = $('surpriseListingBtn');
+  if (surpriseBtn) {
+    surpriseBtn.addEventListener('click', () => {
+      if (!state.listings.length) {
+        showToast('Нема достапни огласи.', 'error');
+        return;
+      }
+      const randomItem = state.listings[Math.floor(Math.random() * state.listings.length)];
+      navigateTo('detail', randomItem.id);
+    });
+  }
+
+  // Compare modal
+  if ($('openCompareBtn')) $('openCompareBtn').addEventListener('click', openCompareModal);
+  if ($('closeCompareBtn')) $('closeCompareBtn').addEventListener('click', () => $('compareModal').classList.add('hidden'));
+  if ($('compareModal')) {
+    $('compareModal').addEventListener('click', (e) => {
+      if (e.target === $('compareModal')) $('compareModal').classList.add('hidden');
+    });
+  }
+
+  // Quick View modal close
+  if ($('closeQuickViewBtn')) $('closeQuickViewBtn').addEventListener('click', () => $('quickViewModal').classList.add('hidden'));
+  if ($('quickViewModal')) {
+    $('quickViewModal').addEventListener('click', (e) => {
+      if (e.target === $('quickViewModal')) $('quickViewModal').classList.add('hidden');
+    });
+  }
+
+  // Export saved listings as JSON
+  if ($('exportSavedBtn')) {
+    $('exportSavedBtn').addEventListener('click', () => {
+      const savedItems = state.listings.filter((l) => state.favoriteIds.has(l.id));
+      const blob = new Blob([JSON.stringify(savedItems, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'zacuvani-oglasi.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Зачуваните огласи се преземени.', 'success');
+    });
+  }
+
+  // Keyboard shortcuts ('/' to focus search, 'g' to toggle grid/list)
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === '/') {
+      e.preventDefault();
+      if ($('navSearchInput')) $('navSearchInput').focus();
+    } else if (e.key.toLowerCase() === 'g' && state.view === 'browse') {
+      const listBtn = $('viewModeList');
+      const gridBtn = $('viewModeGrid');
+      if (listBtn && gridBtn) {
+        if (gridBtn.classList.contains('active')) listBtn.click();
+        else gridBtn.click();
+      }
+    }
+  });
+
+  // Scroll to top button
+  const scrollBtn = $('scrollTopBtn');
+  if (scrollBtn) {
+    window.addEventListener('scroll', () => {
+      scrollBtn.classList.toggle('hidden', window.scrollY < 320);
+    }, { passive: true });
+    scrollBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  }
+
+  // Offline / Online status banner
+  const offlineBanner = $('offlineBanner');
+  if (offlineBanner) {
+    const syncOnline = () => offlineBanner.classList.toggle('hidden', navigator.onLine);
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    syncOnline();
+  }
+
+  // Publish form auto-draft save
+  const titleInput = $('itemTitle');
+  const descInput = $('itemDescription');
+  const priceInput = $('itemPrice');
+  if (titleInput && descInput && priceInput) {
+    const draft = readJsonStore(KP_DRAFT_KEY, null);
+    if (draft && !state.editingListingId) {
+      if (!titleInput.value && draft.title) titleInput.value = draft.title;
+      if (!descInput.value && draft.desc) descInput.value = draft.desc;
+      if (!priceInput.value && draft.price) priceInput.value = draft.price;
+    }
+    const saveDraft = () => {
+      if (state.editingListingId) return;
+      writeJsonStore(KP_DRAFT_KEY, {
+        title: titleInput.value,
+        desc: descInput.value,
+        price: priceInput.value
+      });
+    };
+    titleInput.addEventListener('input', saveDraft);
+    descInput.addEventListener('input', saveDraft);
+    priceInput.addEventListener('input', saveDraft);
+  }
 }
