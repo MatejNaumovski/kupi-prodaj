@@ -92,6 +92,32 @@
                       <label for="optProfileBio">Краток опис</label>
                       <input type="text" id="optProfileBio" placeholder="На пр. Одговорен продавач" maxlength="100" />
                     </div>
+                    <label class="options-check-row" for="optIsBusiness">
+                      <input type="checkbox" id="optIsBusiness" />
+                      <span>Бизнис профил (продавам преку фирма)</span>
+                    </label>
+                    <div id="optBusinessFields" class="options-biz-fields hidden">
+                      <div class="options-field">
+                        <label for="optBizName">Име на фирма / Бизнис</label>
+                        <input type="text" id="optBizName" placeholder="На пр. Техно Маркет ДООЕЛ" maxlength="80" />
+                      </div>
+                      <div class="options-field">
+                        <label for="optBizTaxId">ЕДБ / Регистарски број</label>
+                        <input type="text" id="optBizTaxId" placeholder="На пр. МК4030..." maxlength="40" />
+                      </div>
+                      <div class="options-field">
+                        <label for="optBizAddress">Адреса на фирмата</label>
+                        <input type="text" id="optBizAddress" placeholder="Ул. и број, град" maxlength="100" />
+                      </div>
+                      <div class="options-field">
+                        <label for="optBizHours">Работно време</label>
+                        <input type="text" id="optBizHours" placeholder="Пон–Пет 09:00–17:00" maxlength="60" />
+                      </div>
+                      <div class="options-field">
+                        <label for="optBizWebsite">Веб-страница (опционално)</label>
+                        <input type="url" id="optBizWebsite" placeholder="https://primer.mk" maxlength="120" />
+                      </div>
+                    </div>
                     <div class="options-profile-actions">
                       <button type="submit" class="btn btn-primary btn-sm" id="optProfileSaveBtn">Зачувај</button>
                       <span class="options-status" id="optProfileStatus" aria-live="polite"></span>
@@ -393,6 +419,11 @@
             Купи-Продај не поддржува онлајн плаќања и не наплаќа провизија. Секое плаќање се врши директно при средба.
           </div>
 
+          <label class="consent-check-row" for="listingConsent">
+            <input type="checkbox" id="listingConsent" required />
+            <span>Потврдувам дека огласот е вистинит, не содржи забранета содржина и ги прифаќам <button type="button" class="inline-link-btn" data-legal="terms">Условите</button>, <button type="button" class="inline-link-btn" data-legal="privacy">Приватноста</button> и <button type="button" class="inline-link-btn" data-legal="refund">Политиката за поврат</button> *</span>
+          </label>
+
           <div class="form-footer">
             <button type="button" class="btn btn-outline" id="cancelPublishBtn">Откажи</button>
             <button type="submit" class="btn btn-dark" id="submitListingBtn">Објави оглас</button>
@@ -443,7 +474,14 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div><strong>Купи-Продај</strong> — Директен огласник во Македонија</div>
-      <div class="footer-note">Без онлајн плаќања • Договор и преземање во живо</div>
+      <nav class="footer-legal-links" aria-label="Правни информации">
+        <button type="button" class="footer-link-btn" data-legal="privacy">Политика за приватност</button>
+        <button type="button" class="footer-link-btn" data-legal="terms">Услови за користење</button>
+        <button type="button" class="footer-link-btn" data-legal="cookies">Колачиња</button>
+        <button type="button" class="footer-link-btn" data-legal="refund">Поврат на средства</button>
+        <button type="button" class="footer-link-btn" id="openCookiePrefsBtn">Поставки за колачиња</button>
+      </nav>
+      <div class="footer-note">Без онлајн плаќања • Креаторите не сносат одговорност за трансакции или поврат</div>
     </div>
   </footer>
 
@@ -495,6 +533,10 @@
             <select id="regCity"></select>
           </div>
         </div>
+        <label class="consent-check-row" for="regConsent">
+          <input type="checkbox" id="regConsent" required />
+          <span>Се согласувам со <button type="button" class="inline-link-btn" data-legal="terms">Условите за користење</button> и <button type="button" class="inline-link-btn" data-legal="privacy">Политиката за приватност</button> *</span>
+        </label>
         <button type="submit" class="btn btn-dark btn-block">Креирај профил</button>
       </form>
     </div>
@@ -522,6 +564,10 @@
           <label for="reportDetails">Детали (опционално)</label>
           <textarea id="reportDetails" rows="3" maxlength="500" placeholder="Дополнително објаснување..."></textarea>
         </div>
+        <label class="consent-check-row" for="reportConsent">
+          <input type="checkbox" id="reportConsent" required />
+          <span>Потврдувам дека пријавата е точна и добронамерна *</span>
+        </label>
         <div class="confirm-actions">
           <button type="button" class="btn btn-outline" id="cancelReportBtn">Откажи</button>
           <button type="submit" class="btn btn-dark">Испрати пријава</button>
@@ -575,6 +621,32 @@
 
   <div id="offlineBanner" class="offline-banner hidden" role="status">Нема интернет врска — прикажани се локалните податоци.</div>
   <button type="button" id="scrollTopBtn" class="scroll-top-btn hidden" aria-label="Најгоре" title="Најгоре">↑</button>
+
+  <!-- LEGAL & POLICY MODAL -->
+  <div class="modal-backdrop hidden" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="legalModalTitle">Правни информации</h2>
+        <button type="button" class="icon-btn" id="closeLegalBtn" aria-label="Затвори правни информации">✕</button>
+      </div>
+      <div id="legalModalBody" class="legal-body"></div>
+      <div class="confirm-actions" style="margin-top:14px;">
+        <button type="button" class="btn btn-dark btn-sm" id="legalOkBtn">Разбрав</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COOKIE CONSENT BANNER -->
+  <div id="cookieConsentBanner" class="cookie-banner hidden" role="dialog" aria-label="Согласност за колачиња">
+    <div class="cookie-banner-text">
+      <strong>Колачиња и локално складирање</strong>
+      <span>Користиме само неопходни технички колачиња и локално складирање за најава, зачувани огласи и ваши поставки. Не користиме рекламни или аналитички тракери. <button type="button" class="inline-link-btn" data-legal="cookies">Политика за колачиња</button></span>
+    </div>
+    <div class="cookie-banner-actions">
+      <button type="button" class="btn btn-outline btn-sm" id="cookieEssentialBtn">Само неопходни</button>
+      <button type="button" class="btn btn-primary btn-sm" id="cookieAcceptAllBtn">Прифати сите</button>
+    </div>
+  </div>
 
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 

@@ -273,6 +273,21 @@ function saveLocalFavorites(set) {
   }
 }
 
+const PROHIBITED_PATTERNS = [
+  /\b(porn|porno|xxx|nsfw|hentai|nude|nudes|naked|onlyfans|escort|sexwork|camgirl|blowjob|anal|milf|bdsm|fetish)\b/i,
+  /\b(gore|beheading|snuff|necrophilia|bestiality|zoophilia|cp|csam|pedophil|rape|suicide|selfharm|self-harm)\b/i,
+  /\b(p0rn|pr0n|s3x|n5fw|g0re)\b/i,
+  /(порно|порнографија|сексуалн|ескорт|проституц|голотија|насилств|обезглав|самоубиств)/i
+];
+
+function containsProhibitedContent(...fields) {
+  const combined = fields
+    .filter(Boolean)
+    .map((v) => String(v))
+    .join(' ');
+  return PROHIBITED_PATTERNS.some((rx) => rx.test(combined));
+}
+
 function toMkd(price, currency) {
   const num = Number(price || 0);
   return String(currency || '').toUpperCase() === 'EUR' ? num * EUR_TO_MKD : num;
@@ -595,12 +610,27 @@ function renderActiveFilterBanner() {
   }
   if (state.filters.sellerId) {
     const s = state.filters.sellerInfo;
+    const isOwnSeller = state.user && state.user.id === state.filters.sellerId;
+    const opts = typeof loadStoredOptions === 'function' ? loadStoredOptions() : {};
+    const biz = isOwnSeller && opts.isBusiness ? opts : null;
+    const bizHtml = biz && biz.bizName
+      ? `<div class="biz-card-box">
+           <div><span class="biz-badge">Бизнис продавач</span> <strong>${escapeHtml(biz.bizName)}</strong></div>
+           ${biz.bizTaxId ? `<div>ЕДБ/Рег. број: ${escapeHtml(biz.bizTaxId)}</div>` : ''}
+           ${biz.bizAddress ? `<div>Адреса: ${escapeHtml(biz.bizAddress)}</div>` : ''}
+           ${biz.bizHours ? `<div>Работно време: ${escapeHtml(biz.bizHours)}</div>` : ''}
+           ${biz.bizWebsite ? `<div>Веб: <a href="${escapeHtml(biz.bizWebsite)}" target="_blank" rel="noopener noreferrer">${escapeHtml(biz.bizWebsite)}</a></div>` : ''}
+         </div>`
+      : '';
     const text = s
       ? `Огласи од <strong>${escapeHtml(s.name)}</strong> (${escapeHtml(s.city)} · ${s.active_count} активни)`
       : `Огласи од избраниот продавач`;
     banner.classList.remove('hidden');
     banner.innerHTML = `
-      <span>${text}</span>
+      <div style="flex:1;">
+        <span>${text}</span>
+        ${bizHtml}
+      </div>
       <button type="button" class="btn btn-outline btn-xs" id="clearSpecialFilterBtn">Прикажи од сите</button>
     `;
     $('clearSpecialFilterBtn').addEventListener('click', () => navigateTo('browse'));
@@ -680,6 +710,7 @@ async function loadListings() {
 
     mapped = mapped.filter((item) => {
       if (hiddenSet.has(item.id)) return false;
+      if (containsProhibitedContent(item.title, item.description, item.contact_note)) return false;
       if (state.filters.negotiableOnly && !item.negotiable) return false;
       const mkd = toMkd(item.price, item.currency);
       if (minMkd !== null && !Number.isNaN(minMkd) && mkd < minMkd) return false;
@@ -913,6 +944,9 @@ async function loadListingDetail(listingId) {
 
     if (listErr) throw listErr;
     if (!row) throw new Error('Огласот не е пронајден.');
+    if (containsProhibitedContent(row.title, row.description, row.contact_note)) {
+      throw new Error('Овој оглас е забранет поради недозволена содржина.');
+    }
     if (commErr) throw commErr;
 
     state.activeListing = {
@@ -2014,6 +2048,10 @@ function bindGlobalEvents() {
       showToast('Внесете валиден телефонски број за контакт.', 'error');
       return;
     }
+    if (containsProhibitedContent(title, description, $('contactNote').value, ...(state.uploadedImages || []))) {
+      showToast('Огласот е забранет: содржи недозволена содржина (NSFW, порнографија или насилство).', 'error');
+      return;
+    }
 
     const payload = {
       user_id: state.user.id,
@@ -2191,6 +2229,7 @@ async function initApp() {
   initStaticSelects();
   initOptionsMenu();
   initExtraFeatures();
+  initLegalAndCompliance();
   bindGlobalEvents();
   await refreshSession();
   handleHashChange();
@@ -2257,6 +2296,15 @@ function syncOptionsProfileUI(opts) {
   if ($('optProfileCity')) $('optProfileCity').value = city;
   if ($('optProfilePhone')) $('optProfilePhone').value = phone;
   if ($('optProfileBio')) $('optProfileBio').value = bio;
+  if ($('optIsBusiness')) {
+    $('optIsBusiness').checked = Boolean(opts.isBusiness);
+    if ($('optBusinessFields')) $('optBusinessFields').classList.toggle('hidden', !opts.isBusiness);
+  }
+  if ($('optBizName')) $('optBizName').value = opts.bizName || '';
+  if ($('optBizTaxId')) $('optBizTaxId').value = opts.bizTaxId || '';
+  if ($('optBizAddress')) $('optBizAddress').value = opts.bizAddress || '';
+  if ($('optBizHours')) $('optBizHours').value = opts.bizHours || '';
+  if ($('optBizWebsite')) $('optBizWebsite').value = opts.bizWebsite || '';
 }
 
 function initOptionsMenu() {
@@ -2322,6 +2370,12 @@ function initOptionsMenu() {
     });
   }
 
+  if ($('optIsBusiness') && $('optBusinessFields')) {
+    $('optIsBusiness').addEventListener('change', (e) => {
+      $('optBusinessFields').classList.toggle('hidden', !e.target.checked);
+    });
+  }
+
   if (profileForm) {
     profileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2329,6 +2383,12 @@ function initOptionsMenu() {
       const newCity = ($('optProfileCity')?.value || '').trim();
       const newPhone = ($('optProfilePhone')?.value || '').trim();
       const newBio = ($('optProfileBio')?.value || '').trim();
+      const isBusiness = Boolean($('optIsBusiness')?.checked);
+      const bizName = ($('optBizName')?.value || '').trim();
+      const bizTaxId = ($('optBizTaxId')?.value || '').trim();
+      const bizAddress = ($('optBizAddress')?.value || '').trim();
+      const bizHours = ($('optBizHours')?.value || '').trim();
+      const bizWebsite = ($('optBizWebsite')?.value || '').trim();
 
       opts = {
         ...opts,
@@ -2336,6 +2396,12 @@ function initOptionsMenu() {
         profileCity: newCity,
         profilePhone: newPhone,
         profileBio: newBio,
+        isBusiness,
+        bizName,
+        bizTaxId,
+        bizAddress,
+        bizHours,
+        bizWebsite,
       };
       saveStoredOptions(opts);
 
@@ -2821,5 +2887,133 @@ function initExtraFeatures() {
     titleInput.addEventListener('input', saveDraft);
     descInput.addEventListener('input', saveDraft);
     priceInput.addEventListener('input', saveDraft);
+  }
+}
+
+
+// ==========================================================================
+// Legal Policies, Cookie Consent, & Compliance
+// ==========================================================================
+const KP_COOKIE_CONSENT_KEY = 'kp_cookie_consent_v1';
+
+const LEGAL_DOCS = {
+  privacy: {
+    title: 'Политика за приватност',
+    html: `
+      <p><strong>Купи-Продај</strong> ја почитува вашата приватност и собира само минимални, неопходни податоци за функционирање на огласникот.</p>
+      <h3>1. Податоци што ги собираме</h3>
+      <ul>
+        <li>Податоци за профил (име, е-пошта, град, телефон и опционални бизнис податоци доколку самите ги внесете).</li>
+        <li>Содржина на огласите, пораки и коментари што доброволно ги објавувате.</li>
+      </ul>
+      <h3>2. Аналитика и трети страни</h3>
+      <p>Не користиме рекламни тракери, маркетинг пиксели или аналитички колачиња (како Google Analytics или Facebook Pixel). Единствена надворешна инфраструктура е Supabase (автентикација и база на податоци).</p>
+      <h3>3. Ваши права</h3>
+      <p>Можете во секое време да ги измените или избришете вашите огласи и податоци преку вашиот профил.</p>
+    `
+  },
+  terms: {
+    title: 'Услови за користење',
+    html: `
+      <p>Со користење на <strong>Купи-Продај</strong> се согласувате со следните правила:</p>
+      <ul>
+        <li>Платформата служи исклучиво како огласник за поврзување на купувачи и продавачи.</li>
+        <li>Корисниците се целосно одговорни за точноста, законитоста и безбедноста на своите огласи.</li>
+        <li>Строго е забрането објавување на порнографија, NSFW содржина, насилство (gore), измами или нелегални предмети. Таквите објави се блокираат и отстрануваат.</li>
+        <li>Креаторите на веб-страницата не гарантираат за квалитетот на предметите и не учествуваат во договорите меѓу корисниците.</li>
+      </ul>
+    `
+  },
+  cookies: {
+    title: 'Политика за колачиња и локално складирање',
+    html: `
+      <p>Веб-страницата користи исклучиво технички неопходно локално складирање (<code>localStorage</code> и сесија за најава):</p>
+      <ul>
+        <li><strong>Сесија за најава (Supabase)</strong> — за да останете најавени.</li>
+        <li><strong>kp_user_options_v1</strong> — за темен режим, компактен приказ, поголем текст и профилни поставки.</li>
+        <li><strong>kp_favorites_v1, kp_likes_v1, kp_views_v1</strong> — за зачувани огласи, допаѓања и прегледи.</li>
+        <li><strong>kp_cookie_consent_v1</strong> — за вашиот избор за согласност за колачиња.</li>
+      </ul>
+      <p>Не се користат колачиња за рекламирање или следење низ други веб-страници.</p>
+    `
+  },
+  refund: {
+    title: 'Политика за поврат на средства',
+    html: `
+      <p><strong>Важно известување:</strong> Купи-Продај <strong>не врши онлајн плаќања</strong>, не наплаќа провизии и не посредува во финансиски трансакции.</p>
+      <p>Сите плаќања и преземања се договараат и извршуваат директно меѓу купувачот и продавачот (најчесто во живо).</p>
+      <p><strong>Креаторите и сопствениците на веб-страницата НЕ сносат никаква одговорност</strong> за поврат на средства, рекламации, гаранции, оштетувања или евентуални спорови меѓу купувачот и продавачот.</p>
+    `
+  }
+};
+
+function openLegalModal(type) {
+  const doc = LEGAL_DOCS[type] || LEGAL_DOCS.terms;
+  const modal = $('legalModal');
+  const titleEl = $('legalModalTitle');
+  const bodyEl = $('legalModalBody');
+  if (!modal || !titleEl || !bodyEl) return;
+  titleEl.textContent = doc.title;
+  bodyEl.innerHTML = doc.html;
+  modal.classList.remove('hidden');
+}
+
+function initLegalAndCompliance() {
+  document.querySelectorAll('[data-legal]').forEach((btn) => {
+    btn.addEventListener('click', () => openLegalModal(btn.dataset.legal));
+  });
+
+  const legalModal = $('legalModal');
+  const closeLegal = () => legalModal && legalModal.classList.add('hidden');
+  if ($('closeLegalBtn')) $('closeLegalBtn').addEventListener('click', closeLegal);
+  if ($('legalOkBtn')) $('legalOkBtn').addEventListener('click', closeLegal);
+  if (legalModal) {
+    legalModal.addEventListener('click', (e) => {
+      if (e.target === legalModal) closeLegal();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && legalModal && !legalModal.classList.contains('hidden')) {
+      closeLegal();
+    }
+  });
+
+  const banner = $('cookieConsentBanner');
+  const saveConsent = (level) => {
+    try {
+      localStorage.setItem(KP_COOKIE_CONSENT_KEY, JSON.stringify({ level, ts: Date.now() }));
+    } catch {
+      // ignore storage errors
+    }
+    if (banner) banner.classList.add('hidden');
+  };
+
+  if (banner) {
+    let existing = null;
+    try {
+      existing = localStorage.getItem(KP_COOKIE_CONSENT_KEY);
+    } catch {
+      existing = null;
+    }
+    if (!existing) banner.classList.remove('hidden');
+  }
+
+  if ($('cookieEssentialBtn')) {
+    $('cookieEssentialBtn').addEventListener('click', () => {
+      saveConsent('essential');
+      showToast('Зачувани се само неопходните поставки.', 'success');
+    });
+  }
+  if ($('cookieAcceptAllBtn')) {
+    $('cookieAcceptAllBtn').addEventListener('click', () => {
+      saveConsent('all');
+      showToast('Поставките за колачиња се прифатени.', 'success');
+    });
+  }
+  if ($('openCookiePrefsBtn') && banner) {
+    $('openCookiePrefsBtn').addEventListener('click', () => {
+      banner.classList.remove('hidden');
+    });
   }
 }
